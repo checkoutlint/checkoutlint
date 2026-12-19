@@ -16,10 +16,17 @@ export const BRAND = {
   optOutTxtPrefix: "checkoutlint-optout=",
   optOutWellKnownPath: "/.well-known/checkoutlint-optout.txt",
   emails: {
+    contact: "contact@checkoutlint.dev",
     abuse: "abuse@checkoutlint.dev",
     legal: "legal@checkoutlint.dev",
     privacy: "privacy@checkoutlint.dev",
     partners: "partners@checkoutlint.dev",
+  },
+  legalEntity: {
+    name: "Sohail Digital LLC",
+    jurisdiction: "New Mexico, United States",
+    governingLaw: "State of New Mexico, United States",
+    refundWindowDays: 14,
   },
   cliPackage: "checkoutlint",
 } as const;

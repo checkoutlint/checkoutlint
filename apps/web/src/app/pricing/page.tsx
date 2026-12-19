@@ -160,10 +160,15 @@ export default function PricingPage() {
           <span>Public Neutrality Charter (Zero Pay-to-Play Guarantee)</span>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-slate-300">
-          {BRAND.name} never sells score boosts, badge overrides, bad-finding suppression, or paid
-          opt-out removals. Every domain is evaluated under the exact same open Rubric v
+          {BRAND.name} (operated by {BRAND.legalEntity.name}, {BRAND.legalEntity.jurisdiction})
+          never sells score boosts, badge overrides, bad-finding suppression, or paid opt-out
+          removals. Every domain is evaluated under the exact same open Rubric v
           {BRAND.rubricVersion}. Self-serve plans are processed via Paddle (Merchant of Record) for
-          global VAT &amp; sales tax compliance without storing payment card details on our servers.
+          global VAT &amp; sales tax compliance with a{" "}
+          <Link href="/terms#refund-policy" className="text-cyan-400 underline">
+            {BRAND.legalEntity.refundWindowDays}-day refund policy
+          </Link>{" "}
+          and cancel-anytime billing.
         </p>
       </div>
 

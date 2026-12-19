@@ -16,7 +16,9 @@ export default function PrivacyPage() {
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-50">
           Privacy Policy &amp; Zero-PII Disclosure
         </h1>
-        <p className="mt-2 font-mono text-xs text-slate-500">Effective Date: December 2026</p>
+        <p className="mt-2 font-mono text-xs text-slate-500">
+          Effective Date: December 2026 · Data Controller: {BRAND.legalEntity.name} ({BRAND.legalEntity.jurisdiction})
+        </p>
       </div>
 
       <div className="mt-8 space-y-6 text-sm leading-relaxed text-slate-300">
@@ -49,9 +51,11 @@ export default function PrivacyPage() {
             3. Regional Privacy Rights (GDPR, UK GDPR, CCPA/CPRA &amp; Morocco Law 09-08)
           </h2>
           <p className="mt-2">
-            <strong>We Do Not Sell or Share Personal Information</strong> for cross-context
-            behavioral advertising. If you correspond with us via corporate email (such as{" "}
-            <span className="font-mono text-cyan-300">{BRAND.emails.privacy}</span> or{" "}
+            {BRAND.name} is operated by <strong>{BRAND.legalEntity.name}</strong> (
+            {BRAND.legalEntity.jurisdiction}). <strong>We Do Not Sell or Share Personal Information</strong>{" "}
+            for cross-context behavioral advertising. If you correspond with us via corporate email
+            (such as <span className="font-mono text-cyan-300">{BRAND.emails.privacy}</span>,{" "}
+            <span className="font-mono text-cyan-300">{BRAND.emails.contact}</span>, or{" "}
             <span className="font-mono text-cyan-300">{BRAND.emails.legal}</span>) for opt-out or
             support requests, we retain correspondence solely to fulfill and audit your request and
             honor access, rectification, or deletion requests promptly.

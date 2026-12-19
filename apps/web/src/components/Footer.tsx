@@ -115,10 +115,10 @@ export function Footer() {
 
         <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-slate-800/70 pt-6 text-[11px] text-slate-500 sm:flex-row sm:items-center">
           <span>
-            © {new Date().getUTCFullYear()} {BRAND.name}. Independent public protocol readiness telemetry.
+            © {new Date().getUTCFullYear()} {BRAND.legalEntity.name} ({BRAND.name}). Independent public protocol readiness telemetry.
           </span>
           <span className="font-mono">
-            Contact: {BRAND.emails.abuse} · {BRAND.emails.legal}
+            Contact: {BRAND.emails.contact} · {BRAND.emails.legal} · {BRAND.emails.abuse}
           </span>
         </div>
       </div>
