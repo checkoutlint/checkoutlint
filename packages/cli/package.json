@@ -7,14 +7,22 @@
     "checkoutlint": "./dist/bin.js"
   },
   "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "keywords": [
     "checkout",
     "apple-pay",
+    "stripe",
+    "shopify",
     "ucp",
     "acp",
     "a2a",
@@ -26,6 +34,7 @@
     "linter",
     "cli"
   ],
+  "author": "Sohail Digital LLC (CheckoutLint)",
   "license": "MIT",
   "homepage": "https://checkoutlint.dev",
   "repository": {
@@ -37,11 +46,12 @@
     "url": "https://github.com/checkoutlint/checkoutlint/issues"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/bundle.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "npm run build && npm test"
   },
-  "dependencies": {
+  "devDependencies": {
     "@checkoutlint/shared": "0.1.0",
     "@checkoutlint/scanner-core": "0.1.0"
   }
