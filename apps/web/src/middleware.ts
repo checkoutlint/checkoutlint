@@ -28,15 +28,23 @@ function normalizeRouteDomain(raw: string): string | null {
  * - X-Robots-Tag: index, follow ONLY on curated Tier-1 domains without filter query params
  * - X-Robots-Tag: noindex, follow on ALL arbitrary Tier-2 user scans
  */
+const REDIRECT_HOSTS_TO_APEX = new Set([
+  "www.checkoutlint.dev",
+  "checkoutlint.com",
+  "www.checkoutlint.com",
+]);
+
 export function middleware(req: NextRequest) {
   const host = (req.headers.get("host") ?? req.nextUrl.hostname).toLowerCase().replace(/:\d+$/, "");
   const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
-  if (host === "www.checkoutlint.dev" || (host === "checkoutlint.dev" && proto === "http")) {
+  if (REDIRECT_HOSTS_TO_APEX.has(host) || (host === "checkoutlint.dev" && proto === "http")) {
     const apexUrl = new URL(req.url);
     apexUrl.protocol = "https:";
     apexUrl.hostname = "checkoutlint.dev";
     apexUrl.port = "";
-    return NextResponse.redirect(apexUrl, 301);
+    const redirectRes = NextResponse.redirect(apexUrl, 301);
+    redirectRes.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+    return redirectRes;
   }
 
   const { pathname, searchParams } = req.nextUrl;

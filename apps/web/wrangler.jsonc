@@ -12,6 +12,14 @@
     {
       "pattern": "www.checkoutlint.dev",
       "custom_domain": true
+    },
+    {
+      "pattern": "checkoutlint.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.checkoutlint.com",
+      "custom_domain": true
     }
   ],
   "observability": {
