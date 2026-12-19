@@ -2,6 +2,7 @@ import { BRAND, escapeXml } from "@checkoutlint/shared";
 import { fetchLiveLeaderboardFromScanner } from "@/lib/cf-bridge";
 import { COMPARISON_GUIDES } from "@/lib/comparisons-data";
 import { CURATED_LEADERBOARD_ENTRIES, isOptedOutLocal } from "@/lib/curated-store";
+import { LEADERBOARD_SEGMENTS } from "@/lib/leaderboard-segments";
 import { FIX_GUIDES, PROTOCOL_GUIDES } from "@/lib/protocols-data";
 
 export const dynamic = "force-dynamic";
@@ -48,13 +49,26 @@ export async function GET(): Promise<Response> {
     lastmod: entry.lastScannedAt,
   }));
 
+  const segmentUrls = LEADERBOARD_SEGMENTS.map((s) => ({
+    path: `/leaderboard/${s.slug}`,
+    priority: "0.85",
+    changefreq: "daily",
+  }));
+
   const compareUrls = COMPARISON_GUIDES.map((c) => ({
     path: `/compare/${c.slug}`,
     priority: "0.85",
     changefreq: "weekly",
   }));
 
-  const allUrls = [...staticUrls, ...compareUrls, ...protocolUrls, ...fixUrls, ...curatedReportUrls];
+  const allUrls = [
+    ...staticUrls,
+    ...segmentUrls,
+    ...compareUrls,
+    ...protocolUrls,
+    ...fixUrls,
+    ...curatedReportUrls,
+  ];
 
   const xml = [
     `<?xml version="1.0" encoding="UTF-8"?>`,

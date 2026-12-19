@@ -72,12 +72,27 @@ export async function fetchLiveStatsFromScanner(): Promise<LiveBenchmarkStats | 
   }
 }
 
-export async function fetchLiveLeaderboardFromScanner(): Promise<LeaderboardEntry[] | null> {
+export interface LeaderboardQueryOptions {
+  platform?: string;
+  category?: string;
+  protocol?: string;
+  limit?: number;
+}
+
+export async function fetchLiveLeaderboardFromScanner(
+  options: LeaderboardQueryOptions = {}
+): Promise<LeaderboardEntry[] | null> {
   const svc = await getScannerService();
   if (!svc) return null;
 
   try {
-    const res = await svc.fetch("https://scanner.internal/api/v1/leaderboard?limit=250");
+    const params = new URLSearchParams();
+    params.set("limit", String(options.limit ?? 500));
+    if (options.platform) params.set("platform", options.platform);
+    if (options.category) params.set("category", options.category);
+    if (options.protocol) params.set("protocol", options.protocol);
+
+    const res = await svc.fetch(`https://scanner.internal/api/v1/leaderboard?${params.toString()}`);
     if (!res.ok) return null;
     const data = (await res.json()) as { items?: WorkerDomainRow[] };
     if (!data.items || data.items.length === 0) return null;
@@ -100,6 +115,7 @@ export async function fetchLiveLeaderboardFromScanner(): Promise<LeaderboardEntr
         category: row.category_slug
           ? row.category_slug.replaceAll("-", " ")
           : "Curated Storefront",
+        categorySlug: row.category_slug ?? "general-retail",
         cdnOrWaf: "edge",
         trackAScore: waf ? null : row.latest_track_a_score,
         trackAGrade: waf ? "N/A" : scoreToGrade(row.latest_track_a_score),

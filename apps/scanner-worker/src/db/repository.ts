@@ -276,7 +276,7 @@ export async function queryLeaderboard(
     offset?: number;
   }
 ): Promise<DomainRow[]> {
-  const limit = Math.min(Math.max(options.limit ?? 50, 1), 250);
+  const limit = Math.min(Math.max(options.limit ?? 50, 1), 600);
   const offset = Math.max(options.offset ?? 0, 0);
 
   const conditions: string[] = [

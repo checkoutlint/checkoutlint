@@ -1,12 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
 import { runDomainScan } from "../packages/scanner-core/src/index.js";
-import type { ScanResult } from "../packages/shared/src/index.js";
-import { CURATED_SEED_LIST } from "./seed-curated-domains.js";
+import { CURATED_STORE_CATALOG, type ScanResult } from "../packages/shared/src/index.js";
 
 /**
  * Politely audits our Curated Tier-1 storefront cohort (respecting robots.txt + Edge WAF neutrality)
- * and emits a SQL upsert batch for remote Cloudflare D1 (`wrangler d1 execute checkoutlint-db --remote`).
+ * and emits chunked SQL upsert batches (`scripts/.tmp-live-d1-chunk-XX.sql`, 50 domains/file)
+ * for reliable import into remote Cloudflare D1 (`wrangler d1 execute checkoutlint-db --remote`).
+ *
+ * Usage:
+ *   npx tsx scripts/populate-remote-d1.ts
+ *   npx tsx scripts/populate-remote-d1.ts --skip-existing-file scripts/.tmp-existing-domains.txt
  */
 
 function sqlStr(val: string | null | undefined): string {
@@ -55,6 +59,7 @@ function buildD1UpsertSql(result: ScanResult, category: string, region: string):
     `  ${hasApplePay}, ${hasUcp}, ${hasAcp}, ${hasAp2}, ${hasA2a}, ${hasMcp}, ${hasLlmsTxt},`,
     `  ${hasContentLicensing}, ${allowsAiSearchBots}, ${sqlStr(result.scannedAt)}, ${sqlStr(result.scannedAt)}, ${sqlStr(result.scannedAt)}`,
     `) ON CONFLICT(domain) DO UPDATE SET`,
+    `  curated_tier = 1,`,
     `  platform_tag = excluded.platform_tag,`,
     `  category_slug = excluded.category_slug,`,
     `  region_code = excluded.region_code,`,
@@ -96,14 +101,30 @@ function buildD1UpsertSql(result: ScanResult, category: string, region: string):
 }
 
 async function main() {
+  const args = process.argv.slice(2);
+  const skipIdx = args.indexOf("--skip-existing-file");
+  const skipSet = new Set<string>();
+  if (skipIdx !== -1 && args[skipIdx + 1]) {
+    const raw = fs.readFileSync(path.resolve(args[skipIdx + 1]!), "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      const cleaned = line.trim().toLowerCase();
+      if (cleaned) skipSet.add(cleaned);
+    }
+    console.log(`Loaded ${skipSet.size} already-scanned domains to skip.`);
+  }
+
+  const queue = CURATED_STORE_CATALOG.filter((item) => !skipSet.has(item.domain.toLowerCase()));
+  console.log(
+    `Starting polite passive scan of ${queue.length} curated domains (catalog total: ${CURATED_STORE_CATALOG.length})...`
+  );
+
   const sqlStatements: string[] = [];
   let scanned = 0;
   let wafCount = 0;
   let skipped = 0;
 
-  // Polite batches of 6 DIFFERENT domains concurrently (each domain internally enforces <=2 probes!)
-  const queue = CURATED_SEED_LIST.slice();
-  const workerCount = 6;
+  // Polite batches of 8 DIFFERENT domains concurrently (each domain internally enforces <=2 probes!)
+  const workerCount = 8;
 
   const worker = async () => {
     while (queue.length > 0) {
@@ -114,13 +135,15 @@ async function main() {
         sqlStatements.push(buildD1UpsertSql(res, item.category, item.region));
         scanned += 1;
         if (res.wafActive) wafCount += 1;
-        console.log(
-          `[OK] ${item.domain.padEnd(22)} ${res.scores.combinedGrade.padEnd(3)} ${String(res.scores.combined ?? "N/A").padStart(3)} (A:${res.scores.trackA.score ?? "N/A"} B:${res.scores.trackB.score ?? "N/A"}) [${res.signals.detectedPlatform}]`
-        );
+        if (scanned % 25 === 0 || scanned === 1) {
+          console.log(
+            `[PROGRESS ${scanned}] ${item.domain.padEnd(24)} ${res.scores.combinedGrade.padEnd(3)} ${String(res.scores.combined ?? "N/A").padStart(3)} [${res.signals.detectedPlatform}]`
+          );
+        }
       } catch (err) {
         skipped += 1;
         console.log(
-          `[SKIP] ${item.domain.padEnd(20)} ${err instanceof Error ? err.message.slice(0, 90) : String(err)}`
+          `[SKIP] ${item.domain.padEnd(24)} ${err instanceof Error ? err.message.slice(0, 80) : String(err)}`
         );
       }
     }
@@ -128,10 +151,25 @@ async function main() {
 
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
-  const outFile = path.resolve("scripts/.tmp-live-d1-sync.sql");
-  fs.writeFileSync(outFile, sqlStatements.join("\n\n"), "utf8");
+  // Clean up previous chunk files before writing fresh ones
+  const scriptsDir = path.resolve("scripts");
+  for (const name of fs.readdirSync(scriptsDir)) {
+    if (name.startsWith(".tmp-live-d1-chunk-") && name.endsWith(".sql")) {
+      fs.unlinkSync(path.join(scriptsDir, name));
+    }
+  }
+
+  const CHUNK_SIZE = 50;
+  const writtenFiles: string[] = [];
+  for (let i = 0; i < sqlStatements.length; i += CHUNK_SIZE) {
+    const chunkNum = String(Math.floor(i / CHUNK_SIZE) + 1).padStart(2, "0");
+    const outFile = path.join(scriptsDir, `.tmp-live-d1-chunk-${chunkNum}.sql`);
+    fs.writeFileSync(outFile, sqlStatements.slice(i, i + CHUNK_SIZE).join("\n\n"), "utf8");
+    writtenFiles.push(outFile);
+  }
+
   console.log(
-    `\nSummary: ${scanned} scanned (${wafCount} Edge WAF N/A), ${skipped} skipped -> wrote ${outFile}`
+    `\nSummary: ${scanned} scanned (${wafCount} Edge WAF N/A), ${skipped} skipped -> wrote ${writtenFiles.length} SQL chunks.`
   );
 }
 

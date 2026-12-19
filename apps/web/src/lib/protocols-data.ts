@@ -400,4 +400,325 @@ Content-Signal: search=yes, ai-input=yes, ai-train=no`,
     ],
     verificationCommand: "curl -s https://yourstore.com/robots.txt",
   },
+  {
+    slug: "apple-pay-cloudflare-403-waf",
+    title: "Exempt Apple Pay .well-known Verification from Cloudflare WAF & Bot Fight Mode",
+    track: "Track A",
+    pointsRecoverable: 25,
+    estimatedMinutes: 5,
+    summary:
+      "Prevent Cloudflare Managed WAF challenges, Super Bot Fight Mode, or Managed Challenge rules from returning HTTP 403 or HTML interstitials to Apple Pay domain validators.",
+    symptom:
+      "GET /.well-known/apple-developer-merchantid-domain-association returns HTTP 403 Forbidden, HTTP 503 challenge HTML, or a Cloudflare cf-mitigated header instead of the raw verification file.",
+    platforms: [
+      {
+        name: "Cloudflare WAF Custom Rule (Skip Action)",
+        code: `# Security -> WAF -> Custom Rules -> Create Rule
+# Expression:
+(http.request.uri.path eq "/.well-known/apple-developer-merchantid-domain-association")
+
+# Action: Skip
+# Components to skip:
+# - All remaining custom rules
+# - All managed rules
+# - All Super Bot Fight Mode Rules
+# - Browser Integrity Check`,
+      },
+      {
+        name: "Cloudflare Cache Rule (Bypass HTML Transform)",
+        code: `# Caching -> Cache Rules -> Create Rule
+# Expression:
+(http.request.uri.path eq "/.well-known/apple-developer-merchantid-domain-association")
+
+# Settings:
+# - Cache eligibility: Eligible for cache (Edge TTL: 1 hour)
+# - Disable Rocket Loader & Email Address Obfuscation via Configuration Rules`,
+      },
+      {
+        name: "Cloudflare Worker Exact-Path Response",
+        code: `const APPLE_PAY_PATH = "/.well-known/apple-developer-merchantid-domain-association";
+
+if (url.pathname === APPLE_PAY_PATH) {
+  return new Response(APPLE_PAY_ASSOCIATION_HEX, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}`,
+      },
+    ],
+    verificationCommand:
+      "curl -sSi --max-redirs 0 -A 'Mozilla/5.0' https://yourstore.com/.well-known/apple-developer-merchantid-domain-association | head -n 15",
+  },
+  {
+    slug: "apple-pay-apex-www-redirect-mismatch",
+    title: "Resolve Apex vs. www Redirect Parity for Apple Pay Domain Verification",
+    track: "Track A",
+    pointsRecoverable: 15,
+    estimatedMinutes: 10,
+    summary:
+      "Exclude /.well-known/apple-developer-merchantid-domain-association from global apex-to-www or www-to-apex HTTP 301 redirect rules so both hostnames pass direct HTTP 200 verification.",
+    symptom:
+      "One canonical hostname serves HTTP 200 for the Apple Pay association file while its apex or www sibling responds with HTTP 301/302 redirect, causing domain validation drift across payment gateways.",
+    platforms: [
+      {
+        name: "Cloudflare Redirect Rule (Exclude .well-known)",
+        code: `# Rules -> Redirect Rules -> Dynamic Redirect
+# When incoming requests match:
+(http.host eq "yourstore.com" and not starts_with(http.request.uri.path, "/.well-known/"))
+
+# Then:
+# Type: Dynamic -> concat("https://www.yourstore.com", http.request.uri.path)
+# Status code: 301`,
+      },
+      {
+        name: "Nginx Dual-Host Zero-Redirect Block",
+        code: `server {
+    listen 443 ssl http2;
+    server_name yourstore.com;
+
+    location = /.well-known/apple-developer-merchantid-domain-association {
+        default_type text/plain;
+        root /var/www/yourstore/public;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://www.yourstore.com$request_uri;
+    }
+}`,
+      },
+      {
+        name: "Next.js Middleware Guard",
+        code: `export function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/.well-known/")) {
+    return NextResponse.next();
+  }
+  // Safe to run canonical apex/www redirect logic below
+}`,
+      },
+    ],
+    verificationCommand:
+      "curl -sI --max-redirs 0 https://yourstore.com/.well-known/apple-developer-merchantid-domain-association && curl -sI --max-redirs 0 https://www.yourstore.com/.well-known/apple-developer-merchantid-domain-association",
+  },
+  {
+    slug: "permissions-policy-payment-blocked",
+    title: "Enable Payment Request API & Express Wallets in Permissions-Policy Headers",
+    track: "Track A",
+    pointsRecoverable: 12,
+    estimatedMinutes: 5,
+    summary:
+      "Update overly strict Permissions-Policy headers so embedded Stripe, Apple Pay, Google Pay, and Shop Pay checkout frames retain access to the browser Payment Request API.",
+    symptom:
+      "HTTP response headers emit Permissions-Policy: payment=() (empty allowlist), silently preventing cross-origin wallet iframes from invoking express payment sheets.",
+    platforms: [
+      {
+        name: "Cloudflare Transform Rule (Modify Response Header)",
+        code: `# Rules -> Transform Rules -> Modify Response Header
+# Header name: Permissions-Policy
+# Operation: Set static
+payment=(self "https://js.stripe.com" "https://pay.google.com" "https://applepay.cdn-apple.com")`,
+      },
+      {
+        name: "Next.js (next.config.ts)",
+        code: `async headers() {
+  return [
+    {
+      source: "/(.*)",
+      headers: [
+        {
+          key: "Permissions-Policy",
+          value: 'payment=(self "https://js.stripe.com" "https://pay.google.com")',
+        },
+      ],
+    },
+  ];
+}`,
+      },
+      {
+        name: "Nginx / Reverse Proxy",
+        code: `add_header Permissions-Policy 'payment=(self "https://js.stripe.com" "https://pay.google.com")' always;`,
+      },
+    ],
+    verificationCommand:
+      "curl -sI https://yourstore.com/ | grep -i permissions-policy",
+  },
+  {
+    slug: "schema-org-merchant-return-shipping-policy",
+    title: "Add Schema.org MerchantReturnPolicy & OfferShippingDetails JSON-LD",
+    track: "Track A",
+    pointsRecoverable: 15,
+    estimatedMinutes: 15,
+    summary:
+      "Publish complete Schema.org Product, Offer, OfferShippingDetails, and MerchantReturnPolicy JSON-LD in server-rendered HTML so both Google Shopping and AI shopping agents verify total landed cost.",
+    symptom:
+      "Storefront product HTML lacks structured JSON-LD priceCurrency, availability, shippingDetails, or hasMerchantReturnPolicy fields, reducing agentic checkout confidence.",
+    platforms: [
+      {
+        name: "Server-Rendered Product + Policy JSON-LD",
+        code: `<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": "Merino Everyday Runner",
+  "sku": "MER-RUN-001",
+  "offers": {
+    "@type": "Offer",
+    "price": "110.00",
+    "priceCurrency": "USD",
+    "availability": "https://schema.org/InStock",
+    "shippingDetails": {
+      "@type": "OfferShippingDetails",
+      "shippingRate": {
+        "@type": "MonetaryAmount",
+        "value": "0.00",
+        "currency": "USD"
+      },
+      "shippingDestination": {
+        "@type": "DefinedRegion",
+        "addressCountry": "US"
+      }
+    },
+    "hasMerchantReturnPolicy": {
+      "@type": "MerchantReturnPolicy",
+      "applicableCountry": "US",
+      "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+      "merchantReturnDays": 30,
+      "returnMethod": "https://schema.org/ReturnByMail"
+    }
+  }
+}
+</script>`,
+      },
+      {
+        name: "Shopify Liquid Snippet (snippets/product-schema.liquid)",
+        code: `{%- assign current_variant = product.selected_or_first_available_variant -%}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Product",
+  "name": {{ product.title | json }},
+  "offers": {
+    "@type": "Offer",
+    "price": {{ current_variant.price | money_without_currency | json }},
+    "priceCurrency": {{ cart.currency.iso_code | json }},
+    "availability": "https://schema.org/{% if current_variant.available %}InStock{% else %}OutOfStock{% endif %}",
+    "hasMerchantReturnPolicy": {
+      "@type": "MerchantReturnPolicy",
+      "applicableCountry": "US",
+      "returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow",
+      "merchantReturnDays": 30
+    }
+  }
+}
+</script>`,
+      },
+    ],
+    verificationCommand:
+      "curl -s https://yourstore.com/ | grep -o 'MerchantReturnPolicy\\|OfferShippingDetails'",
+  },
+  {
+    slug: "a2a-agent-card-v1-setup",
+    title: "Publish an A2A v1.0 Agent Card & MCP Server Card for AI Commerce Agents",
+    track: "Track B",
+    pointsRecoverable: 14,
+    estimatedMinutes: 20,
+    summary:
+      "Deploy static JSON discovery cards at /.well-known/agent-card.json (A2A v1.0) and /.well-known/mcp/server-card.json so autonomous shopping and support agents can inspect your storefront capabilities.",
+    symptom:
+      "GET /.well-known/agent-card.json and /.well-known/mcp/server-card.json return HTTP 404 or legacy 0.x paths without a declared skills array.",
+    platforms: [
+      {
+        name: "Static public/.well-known/agent-card.json (A2A v1.0)",
+        code: `{
+  "name": "YourStore Shopping & Support Agent",
+  "description": "Public read-only product search, availability checks, and policy guidance.",
+  "url": "https://api.yourstore.com/a2a",
+  "version": "1.0.0",
+  "protocolVersion": "1.0",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false
+  },
+  "skills": [
+    {
+      "id": "catalog_search",
+      "name": "Search Product Catalog",
+      "description": "Look up live inventory, pricing, and shipping windows."
+    }
+  ]
+}`,
+      },
+      {
+        name: "Static public/.well-known/mcp/server-card.json",
+        code: `{
+  "serverInfo": {
+    "name": "yourstore-mcp",
+    "version": "1.0.0"
+  },
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://api.yourstore.com/mcp"
+  },
+  "tools": [
+    {
+      "name": "search_products",
+      "description": "Query live storefront catalog items and stock availability."
+    }
+  ]
+}`,
+      },
+    ],
+    verificationCommand:
+      "curl -s https://yourstore.com/.well-known/agent-card.json | jq '{name, protocolVersion, skills}'",
+  },
+  {
+    slug: "cloudflare-content-signal-tdmrep-setup",
+    title: "Configure Cloudflare Content-Signal, RSL 1.0 & W3C TDMRep AI Licensing",
+    track: "Track B",
+    pointsRecoverable: 10,
+    estimatedMinutes: 10,
+    summary:
+      "Declare explicit machine-readable AI search, RAG input, and model training preferences using Cloudflare Content-Signal directives and a W3C /.well-known/tdmrep.json policy.",
+    symptom:
+      "Storefront robots.txt and /.well-known/tdmrep.json emit no machine-readable AI licensing or Content-Signal policy, leaving search vs. training rights ambiguous.",
+    platforms: [
+      {
+        name: "robots.txt Content-Signal & RSL License Link",
+        code: `# Express explicit machine-readable preferences:
+# Allow AI shopping search + grounded answers; opt out of foundation model training
+Content-Signal: search=yes, ai-input=yes, ai-train=no
+License: https://yourstore.com/rsl.xml
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: GPTBot
+Disallow: /`,
+      },
+      {
+        name: "Static public/.well-known/tdmrep.json (W3C TDMRep)",
+        code: `[
+  {
+    "location": "/*",
+    "tdm-reservation": 1,
+    "tdm-policy": "https://yourstore.com/terms#ai-licensing"
+  }
+]`,
+      },
+      {
+        name: "Cloudflare Transform Rule (HTTP Header)",
+        code: `# Optional HTTP response header parity on storefront routes:
+# Header: Content-Signal
+# Value: search=yes, ai-input=yes, ai-train=no`,
+      },
+    ],
+    verificationCommand:
+      "curl -s https://yourstore.com/robots.txt | grep -iE 'content-signal|license' && curl -s https://yourstore.com/.well-known/tdmrep.json",
+  },
 ];

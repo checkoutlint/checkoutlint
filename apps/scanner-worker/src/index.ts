@@ -15,6 +15,8 @@ import {
 import { handleLeaderboard } from "./handlers/leaderboard.js";
 import { handleGlobalStats, handleInterestLead } from "./handlers/interest.js";
 import { handleMcpRequest } from "./handlers/mcp.js";
+import { runDueMonitoringChecks } from "./handlers/monitor-cron.js";
+import { handlePaddleWebhook } from "./handlers/paddle-webhook.js";
 import { handleOptOutInitiate, handleOptOutVerify } from "./handlers/opt-out.js";
 import { handleGetReport, handleScanRequest } from "./handlers/scan.js";
 import { isDomainOptedOut } from "./security/opt-out-guard.js";
@@ -215,6 +217,12 @@ export default {
         return withCorsHeaders(res, request);
       }
 
+      // POST /api/v1/webhooks/paddle (Paddle MoR signed subscription lifecycle webhook)
+      if (pathname === "/api/v1/webhooks/paddle" && request.method === "POST") {
+        const res = await handlePaddleWebhook(request, env);
+        return withCorsHeaders(res, request);
+      }
+
       // Read-Only MCP JSON-RPC 2.0 Server
       if (pathname === "/api/v1/mcp" && request.method === "POST") {
         const res = await handleMcpRequest(request, env, ctx);
@@ -281,8 +289,18 @@ export default {
     ctx.waitUntil(
       (async () => {
         if (controller.cron === "0 2 * * *") {
-          const pruned = await pruneExpiredTier2Scans(env.DB);
-          console.log(JSON.stringify({ event: "cron_daily_cleanup", prunedTier2Scans: pruned }));
+          const [pruned, monitorSummary] = await Promise.all([
+            pruneExpiredTier2Scans(env.DB),
+            runDueMonitoringChecks(env),
+          ]);
+          console.log(
+            JSON.stringify({
+              event: "cron_daily_maintenance",
+              prunedTier2Scans: pruned,
+              monitorChecked: monitorSummary.checked,
+              monitorAlertsSent: monitorSummary.alertsSent,
+            })
+          );
         } else if (controller.cron === "0 4 * * 1") {
           const due = await env.DB.prepare(
             `SELECT domain FROM domains

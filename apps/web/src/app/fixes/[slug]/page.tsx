@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BRAND } from "@checkoutlint/shared";
 import { FIX_GUIDES } from "@/lib/protocols-data";
-import { ArrowLeft, Terminal } from "lucide-react";
+import { ArrowLeft, ArrowRight, Terminal } from "lucide-react";
 
 export function generateStaticParams() {
   return FIX_GUIDES.map((f) => ({ slug: f.slug }));
@@ -19,6 +20,7 @@ export async function generateMetadata({
   return {
     title: fix.title,
     description: fix.summary,
+    alternates: { canonical: `${BRAND.origin}/fixes/${fix.slug}` },
   };
 }
 
@@ -31,14 +33,34 @@ export default async function FixDetailPage({
   const fix = FIX_GUIDES.find((f) => f.slug === slug);
   if (!fix) notFound();
 
+  const relatedFixes = FIX_GUIDES.filter((f) => f.slug !== fix.slug && f.track === fix.track).slice(
+    0,
+    3
+  );
+
+  const techArticleJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    headline: fix.title,
+    description: fix.summary,
+    url: `${BRAND.origin}/fixes/${fix.slug}`,
+    proficiencyLevel: "Intermediate",
+    author: { "@type": "Organization", name: BRAND.name, url: BRAND.origin },
+    publisher: { "@type": "Organization", name: BRAND.name, url: BRAND.origin },
+  };
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(techArticleJsonLd) }}
+      />
       <Link
         href="/fixes"
         className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-cyan-400"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
-        <span>All Fix Guides</span>
+        <span>All Fix Guides ({FIX_GUIDES.length})</span>
       </Link>
 
       <div className="mt-5 border-b border-slate-800 pb-6">
@@ -85,6 +107,30 @@ export default async function FixDetailPage({
             <code>{fix.verificationCommand}</code>
           </pre>
         </div>
+
+        {relatedFixes.length > 0 && (
+          <div className="rounded-2xl border border-slate-800 bg-[#0F172A]/80 p-5">
+            <h2 className="font-mono text-xs uppercase tracking-wider text-slate-400">
+              Related {fix.track} Remediation Guides
+            </h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              {relatedFixes.map((rel) => (
+                <Link
+                  key={rel.slug}
+                  href={`/fixes/${rel.slug}`}
+                  className="group rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 transition hover:border-cyan-500/40"
+                >
+                  <p className="text-xs font-semibold text-slate-200 group-hover:text-cyan-300">
+                    {rel.title}
+                  </p>
+                  <span className="mt-2 inline-flex items-center gap-1 font-mono text-[11px] text-emerald-400">
+                    +{rel.pointsRecoverable} pts <ArrowRight className="h-3 w-3" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

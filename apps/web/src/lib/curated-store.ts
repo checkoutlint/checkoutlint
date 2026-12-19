@@ -1,4 +1,8 @@
-import type { DisplayGrade, ScanResult } from "@checkoutlint/shared";
+import {
+  CURATED_TIER1_DOMAIN_SET,
+  type DisplayGrade,
+  type ScanResult,
+} from "@checkoutlint/shared";
 
 /**
  * Curated Tier-1 Registry, Ephemeral 24h Scan Cache, 10-Min Rescan Cooldown,
@@ -13,6 +17,7 @@ export interface LeaderboardEntry {
   domain: string;
   platform: "shopify" | "woocommerce" | "magento" | "bigcommerce" | "stripe_custom" | "unknown";
   category: string;
+  categorySlug: string;
   cdnOrWaf: string;
   trackAScore: number | null;
   trackAGrade: DisplayGrade;
@@ -30,34 +35,7 @@ export interface LeaderboardEntry {
   lastScannedAt: string;
 }
 
-export const CURATED_TIER1_DOMAINS = new Set<string>([
-  "allbirds.com", "gymshark.com", "bombas.com", "kith.com", "vuoriclothing.com",
-  "chubbiesshorts.com", "fashionnova.com", "aloyoga.com", "huckberry.com", "tecovas.com",
-  "everlane.com", "bonobos.com", "untuckit.com", "mackweldon.com", "marinelayer.com",
-  "rothys.com", "vessi.com", "thursdayboots.com", "nobullproject.com", "skims.com",
-  "reformation.com", "buckmason.com", "taylorstitch.com", "fahertybrand.com", "outdoorvoices.com",
-  "thirdlove.com", "spanx.com", "trueclassictees.com", "cutsclothing.com", "rhone.com",
-  "quince.com", "patagonia.com", "nike.com", "adidas.com", "newbalance.com",
-  "on.com", "hoka.com", "vans.com", "converse.com", "crocs.com",
-  "glossier.com", "colourpop.com", "nativecos.com", "kyliecosmetics.com", "rarebeauty.com",
-  "fentybeauty.com", "rhodeskin.com", "summerfridays.com", "kosas.com", "iliabeauty.com",
-  "meritbeauty.com", "drunkelephant.com", "tatcha.com", "soldejaneiro.com", "jonesroadbeauty.com",
-  "harrys.com", "drsquatch.com", "manscaped.com", "sephora.com",
-  "brooklinen.com", "casper.com", "ruggable.com", "hexclad.com", "carawayhome.com",
-  "fromourplace.com", "parachutehome.com", "bollandbranch.com", "purple.com", "tuftandneedle.com",
-  "helixsleep.com", "eightsleep.com", "burrow.com", "floydhome.com", "fellowproducts.com",
-  "madeincookware.com", "greatjonesgoods.com", "hydroflask.com", "stanley1913.com", "yeti.com",
-  "ridge.com", "awaytravel.com", "mvmt.com", "bellroy.com", "peakdesign.com",
-  "beistravel.com", "monos.com", "mejuri.com", "gorjana.com", "warbyparker.com",
-  "goodr.com", "casetify.com", "dbrand.com", "nomadgoods.com",
-  "ouraring.com", "whoop.com", "sonos.com", "anker.com", "keychron.com",
-  "remarkable.com", "therabody.com", "peloton.com", "gopro.com", "wyze.com",
-  "drinkag1.com", "huel.com", "liquid-iv.com", "drinklmnt.com", "drinkolipop.com",
-  "magicspoon.com", "deathwishcoffee.com", "chamberlaincoffee.com", "chewy.com", "barkbox.com",
-  "wildone.com", "thefarmersdog.com", "rei.com", "bestbuy.com", "target.com",
-  "shopify.com", "stripe.com", "woocommerce.com", "bigcommerce.com", "squarespace.com",
-  "checkoutlint.dev",
-]);
+export const CURATED_TIER1_DOMAINS: ReadonlySet<string> = CURATED_TIER1_DOMAIN_SET;
 
 /**
  * Curated Tier-1 Benchmark Index Snapshot (seeded with verified live passive observations
@@ -68,6 +46,7 @@ export const CURATED_LEADERBOARD_ENTRIES: LeaderboardEntry[] = [
     domain: "checkoutlint.dev",
     platform: "stripe_custom",
     category: "Developer Utility (Reference)",
+    categorySlug: "developer-utility",
     cdnOrWaf: "cloudflare",
     trackAScore: 95,
     trackAGrade: "A+",
@@ -87,7 +66,8 @@ export const CURATED_LEADERBOARD_ENTRIES: LeaderboardEntry[] = [
   {
     domain: "allbirds.com",
     platform: "shopify",
-    category: "Apparel & Footwear",
+    category: "Footwear",
+    categorySlug: "footwear",
     cdnOrWaf: "cloudflare",
     trackAScore: 73,
     trackAGrade: "B-",
@@ -107,7 +87,8 @@ export const CURATED_LEADERBOARD_ENTRIES: LeaderboardEntry[] = [
   {
     domain: "gymshark.com",
     platform: "shopify",
-    category: "Apparel & Footwear",
+    category: "Apparel",
+    categorySlug: "apparel",
     cdnOrWaf: "cloudflare",
     trackAScore: 85,
     trackAGrade: "A-",
@@ -128,6 +109,7 @@ export const CURATED_LEADERBOARD_ENTRIES: LeaderboardEntry[] = [
     domain: "brooklinen.com",
     platform: "shopify",
     category: "Home Goods",
+    categorySlug: "home-goods",
     cdnOrWaf: "cloudflare",
     trackAScore: 82,
     trackAGrade: "B+",
@@ -148,6 +130,7 @@ export const CURATED_LEADERBOARD_ENTRIES: LeaderboardEntry[] = [
     domain: "ridge.com",
     platform: "shopify",
     category: "Accessories",
+    categorySlug: "accessories",
     cdnOrWaf: "cloudflare",
     trackAScore: 78,
     trackAGrade: "B",
@@ -168,6 +151,7 @@ export const CURATED_LEADERBOARD_ENTRIES: LeaderboardEntry[] = [
     domain: "shopify.com",
     platform: "shopify",
     category: "Commerce Platform",
+    categorySlug: "platform",
     cdnOrWaf: "cloudflare",
     trackAScore: 67,
     trackAGrade: "C+",
@@ -187,7 +171,8 @@ export const CURATED_LEADERBOARD_ENTRIES: LeaderboardEntry[] = [
   {
     domain: "bombas.com",
     platform: "shopify",
-    category: "Apparel & Footwear",
+    category: "Apparel",
+    categorySlug: "apparel",
     cdnOrWaf: "fastly",
     trackAScore: 74,
     trackAGrade: "B-",
@@ -208,6 +193,7 @@ export const CURATED_LEADERBOARD_ENTRIES: LeaderboardEntry[] = [
     domain: "stripe.com",
     platform: "stripe_custom",
     category: "Payment Infrastructure",
+    categorySlug: "payments",
     cdnOrWaf: "fastly",
     trackAScore: 55,
     trackAGrade: "C-",
@@ -228,6 +214,7 @@ export const CURATED_LEADERBOARD_ENTRIES: LeaderboardEntry[] = [
     domain: "target.com",
     platform: "unknown",
     category: "General Retail",
+    categorySlug: "general-retail",
     cdnOrWaf: "fastly",
     trackAScore: null,
     trackAGrade: "N/A",

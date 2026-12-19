@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BRAND } from "@checkoutlint/shared";
 import { fetchLiveLeaderboardFromScanner, fetchLiveStatsFromScanner } from "@/lib/cf-bridge";
 import { CURATED_LEADERBOARD_ENTRIES } from "@/lib/curated-store";
+import { LEADERBOARD_SEGMENTS } from "@/lib/leaderboard-segments";
 import { LeaderboardTable } from "@/components/LeaderboardTable";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +93,43 @@ export default async function LeaderboardPage() {
             {stats.aiSearchPct}%
           </p>
           <p className="mt-1 text-[11px] text-slate-500">OAI-SearchBot &amp; Perplexity</p>
+        </div>
+      </div>
+
+      <div className="mt-8 rounded-2xl border border-slate-800 bg-[#0F172A]/80 p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-cyan-400">
+              By Commerce Platform
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {LEADERBOARD_SEGMENTS.filter((s) => s.kind === "platform").map((seg) => (
+                <Link
+                  key={seg.slug}
+                  href={`/leaderboard/${seg.slug}`}
+                  className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-500/50 hover:text-cyan-300"
+                >
+                  {seg.shortLabel}
+                </Link>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
+              By Retail Vertical
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              {LEADERBOARD_SEGMENTS.filter((s) => s.kind === "category").map((seg) => (
+                <Link
+                  key={seg.slug}
+                  href={`/leaderboard/${seg.slug}`}
+                  className="rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-cyan-500/50 hover:text-cyan-300"
+                >
+                  {seg.shortLabel}
+                </Link>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 

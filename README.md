@@ -15,19 +15,20 @@ In late 2026, e-commerce teams face two simultaneous protocol problems with no n
 1. **Silent Checkout & Wallet Regressions Today (Track A — 65%):** One CDN redirect rule or WAF skip-rule mistake on `/.well-known/apple-developer-merchantid-domain-association`, a restrictive `Content-Security-Policy` blocking `hooks.stripe.com` 3DS2 frames, or `Permissions-Policy: payment=()` silently degrades express checkout conversion.
 2. **Fragmented Cross-Protocol Agentic Commerce (Track B — 35%):** Google **UCP / AP2** (`/.well-known/ucp`), OpenAI & Stripe **ACP** (`/.well-known/acp.json`), **A2A v1.0** (`/.well-known/agent-card.json`), **MCP**, **RFC 9309 Two-Bucket AI Shopping Crawlers**, **`/llms.txt`**, Cloudflare **`Content-Signal`**, **RSL 1.0**, and W3C **`tdmrep.json`**—with no vendor-neutral validator auditing all of them side by side.
 
-### Early Empirical Snapshot (124 Curated Global Brands, Dec 2026)
+### Empirical Global Benchmark (470 Curated Global Brands, Dec 2026)
 
-Auditing 124 major commercial storefronts under open Rubric `v2026.4` ([live index](https://checkoutlint.dev/leaderboard) · [CC-BY-4.0 dataset](https://checkoutlint.dev/reports/state-of-agentic-commerce-2027)):
+Auditing **470** major commercial storefronts under open Rubric `v2026.4` ([live index](https://checkoutlint.dev/leaderboard) · [vertical & platform cohorts](https://checkoutlint.dev/leaderboard/shopify) · [CC-BY-4.0 dataset](https://checkoutlint.dev/reports/state-of-agentic-commerce-2027)):
 
 | Metric | Live Observed Result |
 | :--- | :---: |
-| **Total Curated Brands Audited** | **124** (75 evaluated · 49 Edge WAF `N/A`) |
-| **Edge WAF Active (`N/A` — Never Scored `F`)** | **39.5%** (49 / 124) — *The Agentic WAF Paradox* |
-| **Apple Pay `.well-known` Valid (Zero Redirects)** | **68.0%** (51 / 75 evaluated) |
-| **Google UCP (`/.well-known/ucp`) Live** | **62.7%** (47 / 75 evaluated) |
-| **OpenAI / Stripe ACP (`/.well-known/acp.json`) Live** | **0.0%** (0 / 75 evaluated) |
-| **`/llms.txt` Structured Directory Valid** | **28.0%** (21 / 75 evaluated) |
-| **AI Search Crawlers Allowed (`robots.txt`)** | **100%** (75 / 75 evaluated) |
+| **Total Curated Brands Audited** | **470** (232 evaluated · 238 Edge WAF `N/A`) |
+| **Edge WAF Active (`N/A` — Never Scored `F`)** | **50.6%** (238 / 470) — *The Agentic WAF Paradox* |
+| **Average Combined Score (Evaluated)** | **55.5 / 100** (`Track A: 63.2` · `Track B: 41.0`) |
+| **Apple Pay `.well-known` Valid (Zero Redirects)** | **52.0%** (121 / 232 evaluated) |
+| **Google UCP (`/.well-known/ucp`) Live** | **34.0%** (80 / 232 evaluated) |
+| **OpenAI / Stripe ACP (`/.well-known/acp.json`) Live** | **0.0%** (0 / 232 evaluated) |
+| **`/llms.txt` Structured Directory Valid** | **20.0%** (47 / 232 evaluated) |
+| **AI Search Crawlers Allowed (`robots.txt`)** | **99.0%** (229 / 232 evaluated) |
 | **Top Overall Storefront** | **`spanx.com` — `A- (85/100)`** (`Track A: 94`, `Track B: 68`) |
 
 ---
@@ -86,7 +87,7 @@ apps/web/                 # Next.js App Router (vinext on Cloudflare Workers), S
 ```bash
 npm install
 npm run lint:legal   # Defamation-safe copy guardrail
-npm test             # 21 unit & security tests (SSRF, rubric, Turnstile, SVG XSS, CLI)
+npm test             # 24 unit & security tests (SSRF, rubric, Turnstile, SVG XSS, Paddle HMAC, AES-GCM, CLI)
 npm run typecheck    # Strict TypeScript across all 5 packages
 npm run build        # Build CLI + Next.js web app
 npm run dev:web      # Local web app at http://localhost:3000
