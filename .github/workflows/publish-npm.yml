@@ -1,0 +1,39 @@
+name: Publish CheckoutLint CLI to npm
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 (npm 11+ OIDC Trusted Publishing)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run legal copy guardrail
+        run: npm run lint:legal
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Build zero-dependency CLI bundle
+        run: npm --workspace=checkoutlint run build
+
+      - name: Publish checkoutlint to npm with OIDC Provenance
+        run: npm publish --workspace=checkoutlint --provenance --access public
