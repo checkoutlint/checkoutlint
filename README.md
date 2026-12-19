@@ -1,11 +1,15 @@
 # CheckoutLint
 
+[![npm version](https://img.shields.io/npm/v/checkoutlint.svg?color=06B6D4)](https://www.npmjs.com/package/checkoutlint)
+[![CheckoutLint CI](https://github.com/checkoutlint/checkoutlint/actions/workflows/ci.yml/badge.svg)](https://github.com/checkoutlint/checkoutlint/actions/workflows/ci.yml)
 [![CheckoutLint Live Utility](https://checkoutlint.dev/api/badge/checkoutlint.dev.svg)](https://checkoutlint.dev)
-[![License: MIT](https://img.shields.io/badge/License-MIT-06B6D4.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](./LICENSE)
 
 **Neutral, passive 1-click protocol readiness linter for web checkouts, digital wallets, and cross-protocol agentic commerce (`Rubric v2026.4`).**
 
-Live utility: **[https://checkoutlint.dev](https://checkoutlint.dev)** · Public API & MCP: **[https://api.checkoutlint.dev](https://api.checkoutlint.dev)**
+Live utility: **[https://checkoutlint.dev](https://checkoutlint.dev)** · Public API & MCP: **[https://api.checkoutlint.dev](https://api.checkoutlint.dev)** · npm CLI: **[`npx checkoutlint`](https://www.npmjs.com/package/checkoutlint)**
+
+![CheckoutLint State of Web Checkouts & Agentic Commerce — 470 Global Brands](./docs/launch-assets/checkoutlint-470-brands-benchmark-2026.png)
 
 ---
 

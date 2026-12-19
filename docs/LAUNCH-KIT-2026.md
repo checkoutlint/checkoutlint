@@ -121,3 +121,74 @@ In our open 470-brand benchmark (https://checkoutlint.dev/leaderboard/shopify), 
 We also published a neutral Shopify vs WooCommerce technical comparison (https://checkoutlint.dev/compare/shopify-vs-woocommerce) and a free CLI (`npx checkoutlint`) for Shopify Plus agencies migrating headless storefronts.
 Would love any technical feedback on headless apex/www Apple Pay edge cases we should add to our free guides!
 ```
+
+---
+
+## 5. Ready-to-Attach Visual Launch Assets (`1800×1012` HiDPI PNG)
+
+Attach these two crisp dark-mode graphics to your X/Twitter thread, LinkedIn post, Reddit posts, and Product Hunt gallery:
+1. **`docs/launch-assets/checkoutlint-470-brands-benchmark-2026.png`** — 470-Brand Open Benchmark Infographic (`50.6%` Edge WAF Paradox, `48%` Apple Pay Gap, `34%` UCP vs `0%` ACP, Top 5 Storefronts).
+2. **`docs/launch-assets/checkoutlint-cli-terminal-preview.png`** — Live Terminal Output of `npx checkoutlint check spanx.com` (`52 KB` zero-dependency npm CLI).
+
+---
+
+## 6. Product Hunt + High-DR Free Backlink Directories Checklist (Week 1 SEO Boost)
+
+### Product Hunt Launch Copy
+- **Name:** `CheckoutLint`
+- **Tagline (59 chars):** `SSL Labs for web checkouts, Apple Pay & agentic commerce`
+- **Topics:** `Developer Tools`, `E-Commerce`, `Open Source`, `Artificial Intelligence`
+- **Gallery Images:** Attach `checkoutlint-470-brands-benchmark-2026.png`, `checkoutlint-cli-terminal-preview.png`, and a screenshot of `https://checkoutlint.dev/leaderboard`.
+- **Maker First Comment:**
+```text
+Hey Product Hunt! I built CheckoutLint (https://checkoutlint.dev) because e-commerce developers had SSL Labs for HTTPS and Lighthouse for performance, but zero neutral diagnostic utility for web checkout protocols and the 2026 agentic commerce stack.
+
+Paste any storefront URL (or run `npx checkoutlint check yourstore.com`) to audit 16+ passive signals in ~3 seconds with zero login and zero cookies:
+• Track A (65%): Apple Pay .well-known (zero redirects + apex/www parity), Payment-safe CSP & Permissions-Policy, HSTS, and Schema.org return/shipping policy JSON-LD.
+• Track B (35%): Google UCP/AP2, OpenAI/Stripe ACP, A2A v1.0, MCP, /llms.txt, Cloudflare Content-Signal, RSL 1.0, W3C TDMRep, and two-bucket AI shopping crawlers (blocking model-training bots incurs 0 penalty!).
+
+To launch, we passively audited 470 global retail & DTC brands (open CC-BY-4.0 dataset): 50.6% trigger Edge WAF challenges on programmatic discovery ("The Agentic WAF Paradox" — graded neutral N/A, never F), 48% of evaluated stores fail zero-redirect Apple Pay .well-known, 34% expose Google UCP, and 0% expose Stripe ACP yet.
+
+100% free public scanner, 10 copy-paste fix guides, open-source MIT CLI (`npx checkoutlint`), and read-only MCP server. Would love your feedback!
+```
+
+### Free High-DR Backlink Directories (Submit in 20 Minutes Total)
+| Directory | URL | Backlink / Benefit |
+| :--- | :--- | :--- |
+| **Product Hunt** | `https://www.producthunt.com/posts/new` | High-DR link + SaaS/agency eyeballs |
+| **DevHunt** | `https://devhunt.org/` | Developer-focused weekly launch board |
+| **AlternativeTo** | `https://alternativeto.net/` | Long-tail SEO ("Alternatives to SSL Labs / Lighthouse for E-Commerce") |
+| **SaaSHub** | `https://www.saashub.com/submit` | High-DR software directory backlink |
+| **Uneed** | `https://www.uneed.best/` | Indie dev / founder launch directory |
+| **MicroLaunch** | `https://microlaunch.net/` | Startup launch visibility & backlink |
+| **StackShare** | `https://stackshare.io/` | Developer tooling index |
+
+---
+
+## 7. Ready-to-Submit GitHub `awesome-*` Pull Requests (Permanent Developer Discovery)
+
+Open clean 1-line PRs adding CheckoutLint to these open-source directories:
+
+1. **`punkpeye/awesome-mcp-servers`** (under *Developer Tools* or *Web & E-Commerce*):
+   ```markdown
+   - [CheckoutLint](https://github.com/checkoutlint/checkoutlint) - Read-only remote MCP server (`https://checkoutlint.dev/api/v1/mcp`) and zero-dependency CLI auditing web checkouts, Apple Pay `.well-known`, Google UCP, Stripe ACP, A2A v1.0, and AI shopping crawlers.
+   ```
+2. **`cloudflare/awesome-cloudflare`** / community Cloudflare Workers showcases:
+   ```markdown
+   - [CheckoutLint](https://checkoutlint.dev) ([source](https://github.com/checkoutlint/checkoutlint)) - Passive checkout & agentic commerce protocol linter built on Cloudflare Workers (`vinext`, D1, KV, Queues, Service Bindings, Content-Signal).
+   ```
+3. **`directory.llmstxt.cloud` / `llmstxt.site`**:
+   - Submit `https://checkoutlint.dev/llms.txt` and `https://checkoutlint.dev/llms-full.txt` (both already live with `text/plain; charset=utf-8`!).
+
+---
+
+## 8. Send DevRel Emails Professionally FROM `contact@checkoutlint.dev` (5-Min Free Setup)
+
+Cloudflare Email Routing forwards *incoming* mail (`contact@checkoutlint.dev` → `souhailalawni82@gmail.com`), so to send *outbound* DevRel emails **from `contact@checkoutlint.dev`** with full DKIM/SPF deliverability:
+1. Create a free **Resend** (`resend.com`, 3,000 emails/mo free) or **Brevo** (`brevo.com`, 300 emails/day free) account and verify domain `checkoutlint.dev` (1-click Cloudflare DNS records).
+2. In Gmail (`souhailalawni82@gmail.com`) → **Settings → Accounts and Import → Send mail as → Add another email address**:
+   - Name: `Sohail Alawni (CheckoutLint)`
+   - Email: `contact@checkoutlint.dev`
+   - SMTP Server: `smtp.resend.com` (Port `465` SSL, Username `resend`, Password = your Resend API key) — or Brevo SMTP credentials.
+3. Click the verification link sent straight to your inbox via Cloudflare Email Routing — done! You can now send crisp DevRel & partnership emails directly from `contact@checkoutlint.dev` inside Gmail!
+

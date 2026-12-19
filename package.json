@@ -15,6 +15,7 @@
     "typecheck": "npm --workspace=@checkoutlint/shared run typecheck && npm --workspace=@checkoutlint/scanner-core run typecheck && npm --workspace=checkoutlint run typecheck && npm --workspace=@checkoutlint/scanner-worker run typecheck && npm --workspace=@checkoutlint/web run typecheck",
     "lint:legal": "node scripts/lint-defamation-copy.mjs",
     "seed:sql": "tsx scripts/seed-curated-domains.ts",
+    "leads": "tsx scripts/view-leads.ts",
     "cli": "tsx packages/cli/src/bin.ts",
     "scan": "tsx scripts/smoke-scan.ts"
   },

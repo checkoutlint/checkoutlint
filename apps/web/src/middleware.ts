@@ -34,6 +34,27 @@ const REDIRECT_HOSTS_TO_APEX = new Set([
   "www.checkoutlint.com",
 ]);
 
+const EDGE_CACHEABLE_PREFIXES = [
+  "/leaderboard",
+  "/reports/",
+  "/compare",
+  "/protocols",
+  "/fixes",
+  "/methodology",
+  "/badges",
+  "/api-docs",
+  "/pricing",
+  "/bot",
+  "/privacy",
+  "/terms",
+];
+
+function isEdgeCacheablePage(pathname: string, method: string): boolean {
+  if (method !== "GET" && method !== "HEAD") return false;
+  if (pathname === "/") return true;
+  return EDGE_CACHEABLE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(prefix));
+}
+
 export function middleware(req: NextRequest) {
   const host = (req.headers.get("host") ?? req.nextUrl.hostname).toLowerCase().replace(/:\d+$/, "");
   const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
@@ -77,17 +98,25 @@ export function middleware(req: NextRequest) {
       );
     }
 
-    // Layer 3: Strict Dual-Tier X-Robots-Tag Header
+    // Layer 3: Strict Dual-Tier X-Robots-Tag Header + Edge CDN Cache Shield
     const res = NextResponse.next();
     const hasQueryParams = Array.from(searchParams.keys()).length > 0;
     const isTier1 = isCuratedTier1Domain(canonical) && !hasQueryParams;
     res.headers.set("X-Robots-Tag", isTier1 ? "index, follow" : "noindex, follow");
+    if ((req.method === "GET" || req.method === "HEAD") && !hasQueryParams) {
+      res.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, stale-while-revalidate=1800");
+      res.headers.set("CDN-Cache-Control", "public, max-age=600, stale-while-revalidate=1800");
+    }
     res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
     res.headers.set("Permissions-Policy", "payment=(self), camera=(), microphone=(), geolocation=()");
     return res;
   }
 
   const res = NextResponse.next();
+  if (isEdgeCacheablePage(pathname, req.method) && Array.from(searchParams.keys()).length === 0) {
+    res.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=900");
+    res.headers.set("CDN-Cache-Control", "public, max-age=300, stale-while-revalidate=900");
+  }
   res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
   res.headers.set("Permissions-Policy", "payment=(self), camera=(), microphone=(), geolocation=()");
   return res;
