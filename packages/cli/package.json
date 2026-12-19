@@ -27,6 +27,15 @@
     "cli"
   ],
   "license": "MIT",
+  "homepage": "https://checkoutlint.dev",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/checkoutlint/checkoutlint.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/checkoutlint/checkoutlint/issues"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
