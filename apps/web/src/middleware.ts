@@ -1,0 +1,90 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { isCuratedTier1Domain, isOptedOutLocal } from "./lib/curated-store";
+
+const DOMAIN_REGEX =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+function normalizeRouteDomain(raw: string): string | null {
+  let s = raw.trim().toLowerCase();
+  s = s.replace(/^https?:\/\//, "");
+  s = s.split("/")[0] ?? "";
+  s = s.split("?")[0] ?? "";
+  s = s.split("#")[0] ?? "";
+  s = s.replace(/:\d+$/, "");
+  s = s.replace(/\.+$/, "");
+  if (s.startsWith("www.") && s.split(".").length >= 3) {
+    s = s.slice(4);
+  }
+  if (!DOMAIN_REGEX.test(s)) return null;
+  // Reject raw IPv4-like patterns
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(s)) return null;
+  return s;
+}
+
+/**
+ * 4-Layer Crawl-Budget & Spam-Indexation Shield (SEO Spec 03 §1.2):
+ * - Canonical 301 redirect for non-canonical domain forms
+ * - HTTP 410 Gone + noindex, nofollow for opted-out domains
+ * - X-Robots-Tag: index, follow ONLY on curated Tier-1 domains without filter query params
+ * - X-Robots-Tag: noindex, follow on ALL arbitrary Tier-2 user scans
+ */
+export function middleware(req: NextRequest) {
+  const host = (req.headers.get("host") ?? req.nextUrl.hostname).toLowerCase().replace(/:\d+$/, "");
+  const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
+  if (host === "www.checkoutlint.dev" || (host === "checkoutlint.dev" && proto === "http")) {
+    const apexUrl = new URL(req.url);
+    apexUrl.protocol = "https:";
+    apexUrl.hostname = "checkoutlint.dev";
+    apexUrl.port = "";
+    return NextResponse.redirect(apexUrl, 301);
+  }
+
+  const { pathname, searchParams } = req.nextUrl;
+
+  if (pathname.startsWith("/report/")) {
+    const rawSegment = decodeURIComponent(pathname.slice("/report/".length)).replace(/\/+$/, "");
+    const canonical = normalizeRouteDomain(rawSegment);
+
+    if (!canonical) {
+      return new NextResponse("Invalid domain format.", {
+        status: 400,
+        headers: { "X-Robots-Tag": "noindex, nofollow" },
+      });
+    }
+
+    // Layer 1: Permanent 301 redirect to canonical lowercase domain
+    if (rawSegment !== canonical || pathname.endsWith("/")) {
+      const target = new URL(`/report/${encodeURIComponent(canonical)}`, req.url);
+      return NextResponse.redirect(target, 301);
+    }
+
+    // Layer 2: Instant Opt-Out Enforcement -> HTTP 410 Gone
+    if (isOptedOutLocal(canonical)) {
+      return new NextResponse(
+        "This domain has opted out of CheckoutLint public reporting.",
+        {
+          status: 410,
+          headers: { "X-Robots-Tag": "noindex, nofollow" },
+        }
+      );
+    }
+
+    // Layer 3: Strict Dual-Tier X-Robots-Tag Header
+    const res = NextResponse.next();
+    const hasQueryParams = Array.from(searchParams.keys()).length > 0;
+    const isTier1 = isCuratedTier1Domain(canonical) && !hasQueryParams;
+    res.headers.set("X-Robots-Tag", isTier1 ? "index, follow" : "noindex, follow");
+    res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+    res.headers.set("Permissions-Policy", "payment=(self), camera=(), microphone=(), geolocation=()");
+    return res;
+  }
+
+  const res = NextResponse.next();
+  res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  res.headers.set("Permissions-Policy", "payment=(self), camera=(), microphone=(), geolocation=()");
+  return res;
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};

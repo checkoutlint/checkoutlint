@@ -1,0 +1,305 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { normalizeTarget, runDomainScan } from "@checkoutlint/scanner-core";
+import { BRAND } from "@checkoutlint/shared";
+import type { ScanResult } from "@checkoutlint/shared";
+import {
+  getLatestScanForDomain,
+  persistScanResult,
+  pruneExpiredTier2Scans,
+} from "./db/repository.js";
+import {
+  renderScanBadgeResponse,
+  type BadgeTheme,
+  type BadgeTrack,
+} from "./handlers/badge-svg.js";
+import { handleLeaderboard } from "./handlers/leaderboard.js";
+import { handleGlobalStats, handleInterestLead } from "./handlers/interest.js";
+import { handleMcpRequest } from "./handlers/mcp.js";
+import { handleOptOutInitiate, handleOptOutVerify } from "./handlers/opt-out.js";
+import { handleGetReport, handleScanRequest } from "./handlers/scan.js";
+import { isDomainOptedOut } from "./security/opt-out-guard.js";
+import type { BatchCrawlJob, WorkerEnv } from "./types.js";
+
+export { renderBadgeSvg } from "./handlers/badge-svg.js";
+
+function withCorsHeaders(response: Response, request: Request): Response {
+  const origin = request.headers.get("Origin");
+  const allowedOrigin =
+    origin &&
+    (origin.endsWith("checkoutlint.dev") ||
+      origin.endsWith(".workers.dev") ||
+      origin.startsWith("http://localhost:"))
+      ? origin
+      : BRAND.origin;
+
+  const headers = new Headers(response.headers);
+  headers.set("Access-Control-Allow-Origin", allowedOrigin);
+  headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  headers.set("Access-Control-Allow-Headers", "Content-Type, Accept");
+  headers.set("Vary", "Origin");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/**
+ * RPC Service Binding Entrypoint for Worker-to-Worker calls from `apps/web`.
+ * Uses `this.env` and `this.ctx` per Cloudflare Workers platform class rules.
+ */
+export class ScannerService extends WorkerEntrypoint<WorkerEnv> {
+  async getReport(hostname: string): Promise<ScanResult | null> {
+    const target = normalizeTarget(hostname);
+    if (await isDomainOptedOut(this.env.OPT_OUT_KV, target.canonicalHost, target.etldPlusOne)) {
+      return null;
+    }
+    const cached = await this.env.SCAN_CACHE.get<ScanResult>(
+      `scan:v1:${target.canonicalHost}`,
+      "json"
+    );
+    if (cached) return cached;
+    return getLatestScanForDomain(this.env.DB, target.canonicalHost);
+  }
+
+  async runScan(rawUrl: string): Promise<ScanResult> {
+    const result = await runDomainScan(rawUrl, {
+      mode: "on_demand",
+      optOutChecker: (host, root) => isDomainOptedOut(this.env.OPT_OUT_KV, host, root),
+    });
+    this.ctx.waitUntil(
+      Promise.allSettled([
+        this.env.SCAN_CACHE.put(`scan:v1:${result.hostname}`, JSON.stringify(result), {
+          expirationTtl: 86_400,
+        }),
+        persistScanResult(this.env.DB, result, "api"),
+      ])
+    );
+    return result;
+  }
+}
+
+export default {
+  async fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
+    if (request.method === "OPTIONS") {
+      return withCorsHeaders(new Response(null, { status: 204 }), request);
+    }
+
+    const url = new URL(request.url);
+    const pathname = url.pathname.replace(/\/+$/, "") || "/";
+
+    try {
+      // Root API discovery index (so opening https://api.checkoutlint.dev/ returns sleek 200 JSON)
+      if (pathname === "/" && request.method === "GET") {
+        return withCorsHeaders(
+          Response.json(
+            {
+              service: "checkoutlint-scanner",
+              brand: BRAND.name,
+              rubricVersion: env.RUBRIC_VERSION ?? BRAND.rubricVersion,
+              website: BRAND.origin,
+              docs: `${BRAND.origin}/api-docs`,
+              methodology: `${BRAND.origin}/methodology`,
+              endpoints: {
+                health: "GET /api/v1/health",
+                scan: "POST /api/v1/scan",
+                report: "GET /api/v1/report/:domain",
+                rescan: "POST /api/v1/rescan/:domain",
+                badgeSvg: "GET /api/v1/badge/:domain.svg",
+                leaderboard: "GET /api/v1/leaderboard",
+                stats: "GET /api/v1/stats",
+                mcpJsonRpc: "POST /api/v1/mcp",
+                optOutInitiate: "POST /api/v1/opt-out/initiate",
+                optOutVerify: "POST /api/v1/opt-out/verify",
+              },
+            },
+            {
+              status: 200,
+              headers: { "X-Robots-Tag": "noindex, nofollow" },
+            }
+          ),
+          request
+        );
+      }
+
+      // Health check
+      if (pathname === "/health" || pathname === "/api/v1/health") {
+        return withCorsHeaders(
+          Response.json({
+            status: "ok",
+            service: "checkoutlint-scanner",
+            rubricVersion: env.RUBRIC_VERSION ?? BRAND.rubricVersion,
+            timestamp: new Date().toISOString(),
+          }),
+          request
+        );
+      }
+
+      // POST /api/v1/scan (JSON or text/event-stream SSE)
+      if (pathname === "/api/v1/scan" && request.method === "POST") {
+        const res = await handleScanRequest(request, env, ctx);
+        return withCorsHeaders(res, request);
+      }
+
+      // GET /api/v1/report/:domain
+      if (pathname.startsWith("/api/v1/report/") && request.method === "GET") {
+        const domain = decodeURIComponent(pathname.slice("/api/v1/report/".length));
+        const res = await handleGetReport(domain, env);
+        return withCorsHeaders(res, request);
+      }
+
+      // POST /api/v1/rescan/:domain
+      if (pathname.startsWith("/api/v1/rescan/") && request.method === "POST") {
+        const domain = decodeURIComponent(pathname.slice("/api/v1/rescan/".length));
+        const res = await handleScanRequest(request, env, ctx, {
+          forceRescan: true,
+          domainOverride: domain,
+        });
+        return withCorsHeaders(res, request);
+      }
+
+      // GET /api/v1/badge/:domain.svg
+      if (pathname.startsWith("/api/v1/badge/") && request.method === "GET") {
+        const rawSlug = decodeURIComponent(pathname.slice("/api/v1/badge/".length));
+        const domain = rawSlug.endsWith(".svg") ? rawSlug.slice(0, -4) : rawSlug;
+        const trackParam = url.searchParams.get("track");
+        const themeParam = url.searchParams.get("theme");
+        const track: BadgeTrack =
+          trackParam === "checkout" || trackParam === "agentic" ? trackParam : "combined";
+        const theme: BadgeTheme = themeParam === "light" ? "light" : "dark";
+
+        let scan: ScanResult | null = null;
+        try {
+          const target = normalizeTarget(domain);
+          if (await isDomainOptedOut(env.OPT_OUT_KV, target.canonicalHost, target.etldPlusOne)) {
+            return new Response(null, {
+              status: 410,
+              headers: { "X-Robots-Tag": "noindex, nofollow" },
+            });
+          }
+          scan =
+            (await env.SCAN_CACHE.get<ScanResult>(`scan:v1:${target.canonicalHost}`, "json")) ??
+            (await getLatestScanForDomain(env.DB, target.canonicalHost));
+        } catch {
+          scan = null;
+        }
+
+        return renderScanBadgeResponse(scan, track, theme);
+      }
+
+      // GET /api/v1/leaderboard
+      if (pathname === "/api/v1/leaderboard" && request.method === "GET") {
+        const res = await handleLeaderboard(request, env);
+        return withCorsHeaders(res, request);
+      }
+
+      // GET /api/v1/stats (Live D1 cohort totals incl. evaluated + Edge WAF N/A)
+      if (pathname === "/api/v1/stats" && request.method === "GET") {
+        const res = await handleGlobalStats(env);
+        return withCorsHeaders(res, request);
+      }
+
+      // POST /api/v1/interest (Opt-in Pro/Agency/Enterprise early access request)
+      if (pathname === "/api/v1/interest" && request.method === "POST") {
+        const res = await handleInterestLead(request, env);
+        return withCorsHeaders(res, request);
+      }
+
+      // Self-Service Opt-Out Endpoints
+      if (pathname === "/api/v1/opt-out/initiate" && request.method === "POST") {
+        const res = await handleOptOutInitiate(request, env);
+        return withCorsHeaders(res, request);
+      }
+      if (pathname === "/api/v1/opt-out/verify" && request.method === "POST") {
+        const res = await handleOptOutVerify(request, env);
+        return withCorsHeaders(res, request);
+      }
+
+      // Read-Only MCP JSON-RPC 2.0 Server
+      if (pathname === "/api/v1/mcp" && request.method === "POST") {
+        const res = await handleMcpRequest(request, env, ctx);
+        return withCorsHeaders(res, request);
+      }
+
+      return withCorsHeaders(
+        Response.json({ error: "NOT_FOUND", message: `Route not found: ${pathname}` }, { status: 404 }),
+        request
+      );
+    } catch (error) {
+      console.error(
+        JSON.stringify({
+          event: "unhandled_worker_error",
+          path: pathname,
+          method: request.method,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      );
+      return withCorsHeaders(
+        Response.json({ error: "INTERNAL_ERROR", message: "Internal scanner service error." }, { status: 500 }),
+        request
+      );
+    }
+  },
+
+  async queue(batch: MessageBatch<BatchCrawlJob>, env: WorkerEnv): Promise<void> {
+    for (const msg of batch.messages) {
+      const domain = msg.body?.domain;
+      if (!domain) {
+        msg.ack();
+        continue;
+      }
+
+      try {
+        const result = await runDomainScan(domain, {
+          mode: "batch",
+          optOutChecker: (host, root) => isDomainOptedOut(env.OPT_OUT_KV, host, root),
+        });
+        await Promise.all([
+          env.SCAN_CACHE.put(`scan:v1:${result.hostname}`, JSON.stringify(result), {
+            expirationTtl: 86_400,
+          }),
+          persistScanResult(env.DB, result, "batch_crawl"),
+        ]);
+        msg.ack();
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (
+          message.startsWith("OPTED_OUT") ||
+          message.startsWith("ROBOTS_DISALLOWED") ||
+          message.startsWith("SSRF_BLOCKED")
+        ) {
+          msg.ack();
+        } else {
+          console.error(JSON.stringify({ event: "batch_crawl_retry", domain, error: message }));
+          msg.retry();
+        }
+      }
+    }
+  },
+
+  async scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      (async () => {
+        if (controller.cron === "0 2 * * *") {
+          const pruned = await pruneExpiredTier2Scans(env.DB);
+          console.log(JSON.stringify({ event: "cron_daily_cleanup", prunedTier2Scans: pruned }));
+        } else if (controller.cron === "0 4 * * 1") {
+          const due = await env.DB.prepare(
+            `SELECT domain FROM domains
+             WHERE curated_tier >= 1 AND opt_out_status = 'active'
+             ORDER BY COALESCE(last_scanned_at, '1970-01-01') ASC
+             LIMIT 100`
+          ).all<{ domain: string }>();
+
+          const messages = (due.results ?? []).map((row) => ({
+            body: { domain: row.domain, mode: "batch" as const },
+          }));
+          if (messages.length > 0) {
+            await env.CRAWL_QUEUE.sendBatch(messages);
+          }
+          console.log(JSON.stringify({ event: "cron_weekly_enqueue", count: messages.length }));
+        }
+      })()
+    );
+  },
+} satisfies ExportedHandler<WorkerEnv, BatchCrawlJob>;

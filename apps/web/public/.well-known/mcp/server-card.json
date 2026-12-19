@@ -1,0 +1,16 @@
+{
+  "name": "checkoutlint-mcp",
+  "version": "1.0.0",
+  "description": "Read-only MCP server exposing CheckoutLint passive checkout, digital wallet, and agentic commerce protocol diagnostics.",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://checkoutlint.dev/api/v1/mcp"
+  },
+  "documentation": "https://checkoutlint.dev/api-docs",
+  "tools": [
+    {
+      "name": "check_store_readiness",
+      "description": "Evaluate public checkout, wallet, UCP, ACP, A2A, MCP, robots.txt, llms.txt, and content licensing readiness for any storefront domain."
+    }
+  ]
+}

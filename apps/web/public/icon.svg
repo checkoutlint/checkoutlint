@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="CheckoutLint — Web Checkout, Apple Pay, Google UCP, Stripe ACP and Agentic Commerce Readiness Linter">
+  <title>CheckoutLint — Web Checkout &amp; Agentic Commerce Protocol Linter Icon</title>
+  <desc>Official CheckoutLint emblem representing automated passive protocol readiness checks for web checkouts, digital wallets, Apple Pay .well-known, Google UCP, Stripe ACP, and AI shopping crawlers.</desc>
+  <defs>
+    <linearGradient id="cl-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#090D16"/>
+    </linearGradient>
+    <linearGradient id="cl-accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#cl-bg)"/>
+  <rect x="18" y="18" width="476" height="476" rx="100" fill="none" stroke="url(#cl-accent)" stroke-opacity="0.45" stroke-width="14"/>
+  <path d="M138 266 L220 348 L376 172" fill="none" stroke="url(#cl-accent)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

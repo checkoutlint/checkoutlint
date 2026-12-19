@@ -1,0 +1,25 @@
+{
+  "name": "CheckoutLint Readiness Agent",
+  "description": "Independent passive protocol readiness auditor for web checkouts, digital wallets, and agentic commerce.",
+  "url": "https://checkoutlint.dev/api/v1/mcp",
+  "version": "1.0.0",
+  "protocolVersion": "1.0",
+  "documentationUrl": "https://checkoutlint.dev/api-docs",
+  "supportedInterfaces": [
+    {
+      "url": "https://checkoutlint.dev/api/v1/mcp",
+      "protocolBinding": "HTTP+JSON"
+    }
+  ],
+  "capabilities": {
+    "streaming": true,
+    "pushNotifications": false
+  },
+  "skills": [
+    {
+      "id": "check_store_readiness",
+      "name": "Check Storefront Protocol Readiness",
+      "description": "Runs a <=12-probe passive audit across Apple Pay, HTTPS/HSTS, CSP, Schema.org, Google UCP/AP2, Stripe ACP, A2A v1.0, MCP, RFC 9309 AI crawler rules, llms.txt, and content licensing."
+    }
+  ]
+}

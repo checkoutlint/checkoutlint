@@ -1,0 +1,26 @@
+{
+  "name": "checkoutlint-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "CheckoutLint — Neutral 1-Click Public Protocol Readiness Utility for Web Checkouts, Digital Wallets & Cross-Protocol Agentic Commerce",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace=@checkoutlint/web run dev",
+    "dev:worker": "npm --workspace=@checkoutlint/scanner-worker run dev",
+    "build": "npm --workspace=checkoutlint run build && npm --workspace=@checkoutlint/web run build",
+    "test": "npm --workspace=@checkoutlint/scanner-core test && npm --workspace=@checkoutlint/scanner-worker test && npm --workspace=checkoutlint test",
+    "typecheck": "npm --workspace=@checkoutlint/shared run typecheck && npm --workspace=@checkoutlint/scanner-core run typecheck && npm --workspace=checkoutlint run typecheck && npm --workspace=@checkoutlint/scanner-worker run typecheck && npm --workspace=@checkoutlint/web run typecheck",
+    "lint:legal": "node scripts/lint-defamation-copy.mjs",
+    "seed:sql": "tsx scripts/seed-curated-domains.ts",
+    "cli": "tsx packages/cli/src/bin.ts",
+    "scan": "tsx scripts/smoke-scan.ts"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

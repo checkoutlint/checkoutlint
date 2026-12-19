@@ -1,0 +1,59 @@
+name: "CheckoutLint Readiness Audit"
+description: "Run passive public checkout, digital wallet, and agentic commerce protocol readiness checks (Rubric v2026.4) in CI/CD."
+author: "CheckoutLint"
+branding:
+  icon: "check-circle"
+  color: "blue"
+
+inputs:
+  domain:
+    description: "Storefront domain or HTTPS URL to audit (e.g., yourstore.com)"
+    required: true
+  min-score:
+    description: "Optional minimum combined score (0-100) before failing the workflow"
+    required: false
+    default: ""
+  min-track-a:
+    description: "Optional minimum Track A (Checkout & Wallets) score (0-100)"
+    required: false
+    default: ""
+  fail-on-apple-pay:
+    description: "Set to 'true' to fail workflow when Apple Pay .well-known is missing or redirected"
+    required: false
+    default: "false"
+
+outputs:
+  report-markdown:
+    description: "Markdown summary table suitable for PR comments"
+    value: ${{ steps.audit.outputs.markdown }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run CheckoutLint passive protocol check
+      id: audit
+      shell: bash
+      env:
+        CL_DOMAIN: ${{ inputs.domain }}
+        CL_MIN_SCORE: ${{ inputs.min-score }}
+        CL_MIN_TRACK_A: ${{ inputs.min-track-a }}
+        CL_FAIL_APPLE: ${{ inputs.fail-on-apple-pay }}
+      run: |
+        FLAGS="--markdown"
+        if [ -n "$CL_MIN_SCORE" ]; then FLAGS="$FLAGS --min-score $CL_MIN_SCORE"; fi
+        if [ -n "$CL_MIN_TRACK_A" ]; then FLAGS="$FLAGS --min-track-a $CL_MIN_TRACK_A"; fi
+        if [ "$CL_FAIL_APPLE" = "true" ]; then FLAGS="$FLAGS --fail-on-apple-pay"; fi
+
+        set +e
+        OUTPUT=$(npx -y checkoutlint check "$CL_DOMAIN" $FLAGS)
+        STATUS=$?
+        set -e
+
+        echo "$OUTPUT" >> "$GITHUB_STEP_SUMMARY"
+        {
+          echo "markdown<<EOF"
+          echo "$OUTPUT"
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
+
+        exit $STATUS

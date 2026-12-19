@@ -1,0 +1,16 @@
+{
+  "api_version": "2026-04-17",
+  "merchant": {
+    "name": "CheckoutLint",
+    "domain": "checkoutlint.dev"
+  },
+  "transports": {
+    "rest": {
+      "base_url": "https://api.checkoutlint.dev/api/v1"
+    },
+    "mcp": {
+      "endpoint": "https://checkoutlint.dev/api/v1/mcp"
+    }
+  },
+  "capabilities": ["readiness_audit", "protocol_validation"]
+}

@@ -1,0 +1,39 @@
+{
+  "name": "checkoutlint",
+  "version": "0.1.0",
+  "description": "Neutral 1-click CLI linter for web checkouts, Apple Pay .well-known, Checkout CSP, Google UCP/AP2, Stripe ACP, A2A v1.0, and AI shopping crawlers (Rubric v2026.4).",
+  "type": "module",
+  "bin": {
+    "checkoutlint": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "checkout",
+    "apple-pay",
+    "ucp",
+    "acp",
+    "a2a",
+    "mcp",
+    "agentic-commerce",
+    "robots-txt",
+    "llms-txt",
+    "ecommerce",
+    "linter",
+    "cli"
+  ],
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@checkoutlint/shared": "0.1.0",
+    "@checkoutlint/scanner-core": "0.1.0"
+  }
+}

@@ -1,0 +1,91 @@
+// CheckoutLint Scanner Worker — Cloudflare Workers Production Config
+// Account: Souhailalawni82@gmail.com (2dfa4e12be14e3658cae0f37c41e12da)
+// Run `npm --workspace=@checkoutlint/scanner-worker run cf-typegen` after binding edits.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "checkoutlint-scanner",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [
+    {
+      "pattern": "api.checkoutlint.dev",
+      "custom_domain": true
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  "vars": {
+    "TURNSTILE_HOSTNAMES": "checkoutlint.dev,www.checkoutlint.dev",
+    "TURNSTILE_REQUIRED": "false",
+    "RUBRIC_VERSION": "2026.4",
+    "ENVIRONMENT": "production"
+  },
+  // Secrets managed strictly via `wrangler secret put` (NEVER commit secrets here):
+  // RATE_LIMIT_MASTER_SECRET, TURNSTILE_SECRET, ALERT_ENCRYPTION_KEY, PADDLE_WEBHOOK_SECRET
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "checkoutlint-db",
+      "database_id": "db15ab50-4a72-4d35-8ca7-f27da2aa8380"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SCAN_CACHE",
+      "id": "2056c3666d5241299ad096c88ed3a6b4"
+    },
+    {
+      "binding": "OPT_OUT_KV",
+      "id": "bd64ef05720f46f4b82dbd39a8e2b238"
+    }
+  ],
+  // Enable R2 in Cloudflare Dashboard, then uncomment:
+  // "r2_buckets": [{ "binding": "ASSETS_R2", "bucket_name": "checkoutlint-assets" }],
+  "queues": {
+    "producers": [
+      {
+        "binding": "CRAWL_QUEUE",
+        "queue": "checkoutlint-batch-crawl"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "checkoutlint-batch-crawl",
+        "max_batch_size": 5,
+        "max_batch_timeout": 10,
+        "max_concurrency": 4,
+        "max_retries": 2,
+        "dead_letter_queue": "checkoutlint-batch-dlq"
+      }
+    ]
+  },
+  "unsafe": {
+    "bindings": [
+      {
+        "name": "BURST_LIMITER",
+        "type": "ratelimit",
+        "namespace_id": "1001",
+        "simple": {
+          "limit": 6,
+          "period": 60
+        }
+      }
+    ]
+  },
+  "triggers": {
+    "crons": [
+      "0 2 * * *",
+      "0 4 * * 1"
+    ]
+  }
+}

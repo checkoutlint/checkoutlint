@@ -1,0 +1,27 @@
+{
+  "name": "CheckoutLint — Web Checkout & Agentic Commerce Readiness Linter",
+  "short_name": "CheckoutLint",
+  "description": "Free 1-click passive protocol linter for Apple Pay .well-known, Checkout CSP, Schema.org, Google UCP/AP2, Stripe ACP, A2A v1.0, RSL 1.0, and AI shopping crawlers.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090D16",
+  "theme_color": "#090D16",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon-32x32.png",
+      "sizes": "32x32",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
