@@ -206,4 +206,54 @@ export const COMPARISON_GUIDES: ComparisonGuide[] = [
       { label: "Payment CSP & Headers Fix", href: "/fixes/stripe-csp-frame-blocked" },
     ],
   },
+  {
+    slug: "checkoutlint-vs-checkout-rum",
+    title: "Passive Pre-Deploy Checkout Linting vs. Enterprise Checkout RUM Monitoring",
+    headline: "CheckoutLint vs. Enterprise Checkout RUM — Complementary Layers",
+    description:
+      "Objective engineering comparison between zero-JS passive protocol linting in CI/CD (CheckoutLint) and client-side checkout RUM / session-replay monitoring suites.",
+    leftName: "CheckoutLint (Passive Edge & CI/CD Linter)",
+    rightName: "Enterprise Checkout RUM & Session Replay",
+    summary:
+      "Engineering teams often wonder whether a lightweight passive protocol linter replaces or complements heavy client-side checkout RUM scripts. Both protect checkout revenue, yet they operate at completely different layers of the stack.",
+    rows: [
+      {
+        dimension: "Checkout JavaScript Tag Required",
+        left: "Zero JS scripts — 100% passive external HTTP GET/HEAD probes",
+        right: "Requires injecting a client-side monitoring script inside live storefront/checkout DOM",
+      },
+      {
+        dimension: "When Issues Are Caught",
+        left: "Pre-deploy in CI/CD (`npx checkoutlint`) + continuous 6h/daily edge diffs",
+        right: "Post-deploy after real shoppers encounter browser JS errors in production",
+      },
+      {
+        dimension: "Apple Pay .well-known & Edge WAF/CSP",
+        left: "Direct HTTP 200 / zero-redirect / hex-JSON / HSTS / CSP / Permissions-Policy audit",
+        right: "Captures DOM console exceptions and session replays; rarely audits .well-known redirects directly",
+      },
+      {
+        dimension: "Agentic Commerce (UCP, ACP, A2A, AI Bots)",
+        left: "Full Rubric v2026.4 validation across Google UCP, Stripe ACP, A2A, /llms.txt & robots.txt",
+        right: "Focused on human browser sessions; does not validate /.well-known agentic manifests",
+      },
+      {
+        dimension: "Privacy & Cookie Footprint",
+        left: "Zero shopper PII, zero session recordings, zero tracking cookies on public scans",
+        right: "Processes live shopper browser telemetry and DOM interaction metadata (requires privacy review)",
+      },
+      {
+        dimension: "Typical Annual Investment",
+        left: "Free public utility + CLI; automated monitoring starts at $29/mo ($290/yr)",
+        right: "Typically $15,000–$30,000+/yr enterprise annual contracts with onboarding",
+      },
+    ],
+    engineeringTakeaway:
+      "Start with zero-JS passive protocol linting in CI/CD and daily edge monitoring to block silent Apple Pay .well-known redirects, Payment CSP drift, and UCP/robots.txt regressions before code ships—and pair with client-side RUM only if your checkout volume justifies runtime browser session replay.",
+    relatedProtocols: [
+      { label: "Cloudflare Apple Pay 301 Fix", href: "/fixes/cloudflare-apple-pay-well-known-redirect" },
+      { label: "Pro Monitor Pricing ($29/mo)", href: "/pricing" },
+      { label: "CLI & GitHub Actions Docs", href: "/api-docs" },
+    ],
+  },
 ];

@@ -59,11 +59,12 @@ function LoginFormInner() {
             Pro Monitor Workspace
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            Continuous checkout &amp; agentic regression monitoring.
+            Catch Safari Apple Pay &amp; protocol regressions before revenue drops.
           </h1>
           <p className="text-sm leading-relaxed text-zinc-400">
-            Track your storefronts on a daily or 6-hour passive schedule, run instant diff checks, and
-            route Slack or JSON webhook alerts whenever Apple Pay verification, Google UCP, Stripe ACP,
+            Zero checkout JS scripts and no $20K/yr enterprise RUM contract. Monitor storefronts on a
+            daily or 6-hour passive schedule, run instant diff checks, and route encrypted Slack or
+            JSON webhook alerts whenever Apple Pay verification, Payment CSP, Google UCP, Stripe ACP,
             or live AI search-crawler policies shift unexpectedly.
           </p>
 

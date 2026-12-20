@@ -18,13 +18,14 @@ export default function PricingPage() {
           Transparent Pricing · Zero Pay-to-Play
         </span>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-50 sm:text-4xl">
-          Free Public Utility. Paid Regression Watchdog.
+          Catch Silent Safari Checkout &amp; Protocol Regressions for $29/mo.
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
-          One silent Apple Pay <code className="font-mono text-slate-200">.well-known</code>{" "}
-          redirect after a CDN or theme deploy can cost thousands in mobile checkout conversion in a
-          single weekend. Public diagnostics stay 100% free forever; pay only for automated
-          continuous monitoring and bulk telemetry.
+          One Cloudflare rule or theme deploy can silently disrupt Apple Pay{" "}
+          <code className="font-mono text-slate-200">.well-known</code> or Payment CSP and drop
+          mobile conversion overnight. Zero checkout JS scripts and no $20K/yr enterprise RUM
+          contract—public scans stay 100% free forever, with automated daily monitoring + Google
+          UCP &amp; Stripe ACP readiness starting at $29/mo.
         </p>
       </div>
 

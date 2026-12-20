@@ -721,4 +721,96 @@ Disallow: /`,
     verificationCommand:
       "curl -s https://yourstore.com/robots.txt | grep -iE 'content-signal|license' && curl -s https://yourstore.com/.well-known/tdmrep.json",
   },
+  {
+    slug: "cloudflare-apple-pay-well-known-redirect",
+    title: "Fix Cloudflare Apex-to-www 301 Redirects on Apple Pay .well-known",
+    track: "Track A",
+    pointsRecoverable: 25,
+    estimatedMinutes: 5,
+    summary:
+      "Exempt /.well-known/apple-developer-merchantid-domain-association from global Cloudflare Redirect Rules and Page Rules so Apple's validator receives direct HTTP 200 with zero redirect hops.",
+    symptom:
+      "GET https://yourstore.com/.well-known/apple-developer-merchantid-domain-association returns HTTP 301 or 302 redirecting to www.yourstore.com, causing Apple Pay domain registration or Safari express checkout validation to fail.",
+    platforms: [
+      {
+        name: "Cloudflare Redirect Rules (Dynamic Redirect Exclusion)",
+        code: `# Cloudflare Dashboard -> Rules -> Redirect Rules -> Edit Apex-to-www Rule
+# Incoming requests match -> Custom filter expression:
+(http.host eq "yourstore.com" and not starts_with(http.request.uri.path, "/.well-known/"))
+
+# Action: Dynamic Redirect (301) to https://www.yourstore.com\${http.request.uri.path}
+# Result: All storefront traffic redirects cleanly to www, while /.well-known/* returns HTTP 200 directly on both hosts.`,
+      },
+      {
+        name: "Cloudflare Worker Exact-Path Guard",
+        code: `// Run before any canonical hostname redirect inside your Worker fetch() handler:
+const APPLE_PAY_PATH = "/.well-known/apple-developer-merchantid-domain-association";
+
+if (url.pathname === APPLE_PAY_PATH) {
+  return new Response(APPLE_PAY_ASSOCIATION_HEX, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}`,
+      },
+      {
+        name: "CI Verification (GitHub Actions)",
+        code: `# Guard every Cloudflare or theme deploy automatically:
+npx checkoutlint check yourstore.com --min-track-a 80 --fail-on-apple-pay`,
+      },
+    ],
+    verificationCommand:
+      "curl -sI --max-redirs 0 https://yourstore.com/.well-known/apple-developer-merchantid-domain-association && curl -sI --max-redirs 0 https://www.yourstore.com/.well-known/apple-developer-merchantid-domain-association",
+  },
+  {
+    slug: "shopify-headless-hydrogen-apple-pay",
+    title: "Configure Apple Pay .well-known & CSP on Headless Shopify (Hydrogen / Next.js)",
+    track: "Track A",
+    pointsRecoverable: 25,
+    estimatedMinutes: 10,
+    summary:
+      "Serve the extensionless Apple Pay domain verification file directly on your custom headless storefront domain and keep Stripe / Shopify Payments origins allowed in CSP and Permissions-Policy.",
+    symptom:
+      "Headless Shopify (Hydrogen, Remix, or Next.js on Vercel/Oxygen/Cloudflare) returns HTTP 404 or an SPA index.html fallback at /.well-known/apple-developer-merchantid-domain-association, or redirects checkout requests across apex/www.",
+    platforms: [
+      {
+        name: "Shopify Hydrogen (Remix Route: app/routes/[.well-known].apple-developer-merchantid-domain-association.ts)",
+        code: `// Serves exact extensionless text/plain HTTP 200 directly on Oxygen / Workers:
+import type { LoaderFunctionArgs } from "@shopify/remix-oxygen";
+
+export async function loader({ context }: LoaderFunctionArgs) {
+  const payload = context.env.APPLE_PAY_DOMAIN_ASSOCIATION;
+  return new Response(payload, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}`,
+      },
+      {
+        name: "Next.js App Router (Vercel / Cloudflare)",
+        code: `// 1. Place the extensionless file at:
+//    public/.well-known/apple-developer-merchantid-domain-association
+//
+// 2. Ensure middleware.ts bypasses canonical host redirects for /.well-known/*:
+export function middleware(req: NextRequest) {
+  if (req.nextUrl.pathname.startsWith("/.well-known/")) {
+    return NextResponse.next();
+  }
+}`,
+      },
+      {
+        name: "Verify Hosted vs. Headless Parity",
+        code: `# Confirm zero redirects, HTTP 200, and valid hex-JSON payload on your custom domain:
+npx checkoutlint check yourstore.com --fail-on-apple-pay`,
+      },
+    ],
+    verificationCommand:
+      "curl -i --max-redirs 0 https://yourstore.com/.well-known/apple-developer-merchantid-domain-association",
+  },
 ];

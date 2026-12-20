@@ -154,17 +154,18 @@ export function ScannerHero() {
       </div>
 
       <h1 className="mt-6 text-3xl font-bold tracking-tight text-slate-50 sm:text-5xl sm:leading-[1.12]">
-        Test Any Storefront&apos;s Checkout, Wallets &amp;{" "}
+        Catch Silent Checkout, Wallet &amp;{" "}
         <span className="bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">
           Agentic Commerce
         </span>{" "}
-        Readiness
+        Regressions
       </h1>
 
       <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">
-        Inspect Apple Pay <code className="font-mono text-sm text-slate-300">.well-known</code>,
-        Checkout CSP, Schema.org, Google UCP/AP2, Stripe ACP, A2A v1.0, RSL 1.0, and AI shopping
-        bot access in one passive 6-second scan.
+        One Cloudflare rule or theme deploy can silently disrupt Apple Pay{" "}
+        <code className="font-mono text-sm text-slate-300">.well-known</code> or Payment CSP and
+        drop Safari express checkout overnight. Audit Apple Pay, CSP, Google UCP, Stripe ACP, and AI
+        shopping bots in 3 seconds — zero checkout JS scripts, CI/CD ready.
       </p>
 
       {/* Giant Speedtest-class 1-Click Input */}
