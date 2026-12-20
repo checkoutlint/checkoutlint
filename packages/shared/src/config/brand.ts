@@ -25,8 +25,11 @@ export const BRAND = {
   legalEntity: {
     name: "Sohail Digital LLC",
     jurisdiction: "New Mexico, United States",
+    mailingAddress: "1209 Mountain Road Pl NE, Ste N, Albuquerque, NM 87110, United States",
     governingLaw: "State of New Mexico, United States",
     refundWindowDays: 14,
   },
   cliPackage: "checkoutlint",
+  githubUrl: "https://github.com/checkoutlint/checkoutlint",
+  npmUrl: "https://www.npmjs.com/package/checkoutlint",
 } as const;

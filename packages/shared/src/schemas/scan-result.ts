@@ -60,15 +60,24 @@ export interface EvidenceRecord {
   snippet?: string; // Truncated <= 512 chars, strictly sanitized
 }
 
+export type FixPlatform = "cloudflare" | "nginx" | "vercel" | "shopify" | "generic";
+
+export interface FixPlatformSnippet {
+  language: "json" | "nginx" | "text" | "html" | "xml" | "hcl";
+  code: string;
+}
+
 export interface FixRecommendation {
   fixId: string;
+  track?: TrackId;
   title: string;
   impactSummary: string;
   pointsRecoverable: number;
   estimatedMinutes: number;
-  platforms: Array<"cloudflare" | "nginx" | "vercel" | "shopify" | "generic">;
+  platforms: FixPlatform[];
   codeLanguage: "json" | "nginx" | "text" | "html" | "xml" | "hcl";
   codeSnippet: string;
+  platformSnippets?: Partial<Record<FixPlatform, FixPlatformSnippet>>;
   docUrl?: string;
 }
 

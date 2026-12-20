@@ -103,6 +103,9 @@ function buildD1UpsertSql(result: ScanResult, category: string, region: string):
 async function main() {
   const args = process.argv.slice(2);
   const skipIdx = args.indexOf("--skip-existing-file");
+  const onlyIdx = args.indexOf("--only-domains-file");
+  const onlyEvaluated = args.includes("--only-evaluated");
+
   const skipSet = new Set<string>();
   if (skipIdx !== -1 && args[skipIdx + 1]) {
     const raw = fs.readFileSync(path.resolve(args[skipIdx + 1]!), "utf8");
@@ -113,18 +116,56 @@ async function main() {
     console.log(`Loaded ${skipSet.size} already-scanned domains to skip.`);
   }
 
-  const queue = CURATED_STORE_CATALOG.filter((item) => !skipSet.has(item.domain.toLowerCase()));
+  const onlySet = new Set<string>();
+  if (onlyIdx !== -1 && args[onlyIdx + 1]) {
+    const raw = fs.readFileSync(path.resolve(args[onlyIdx + 1]!), "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      const cleaned = line.trim().toLowerCase();
+      if (cleaned) onlySet.add(cleaned);
+    }
+    console.log(`Loaded ${onlySet.size} target domains to re-audit.`);
+  }
+
+  let queue = CURATED_STORE_CATALOG.filter((item) => {
+    const d = item.domain.toLowerCase();
+    if (onlySet.size > 0 && !onlySet.has(d)) return false;
+    if (skipSet.has(d)) return false;
+    return true;
+  });
+
+  // Interleave categories (round-robin) so we never burst consecutive stores on the same CDN/platform
+  const byCategory = new Map<string, typeof queue>();
+  for (const item of queue) {
+    const list = byCategory.get(item.category) ?? [];
+    list.push(item);
+    byCategory.set(item.category, list);
+  }
+  const interleaved: typeof queue = [];
+  let added = true;
+  while (added) {
+    added = false;
+    for (const list of byCategory.values()) {
+      const next = list.shift();
+      if (next) {
+        interleaved.push(next);
+        added = true;
+      }
+    }
+  }
+  queue = interleaved;
+
   console.log(
-    `Starting polite passive scan of ${queue.length} curated domains (catalog total: ${CURATED_STORE_CATALOG.length})...`
+    `Starting polite passive scan of ${queue.length} curated domains (catalog total: ${CURATED_STORE_CATALOG.length}, onlyEvaluated=${onlyEvaluated})...`
   );
 
   const sqlStatements: string[] = [];
+  const healedDomains: string[] = [];
   let scanned = 0;
   let wafCount = 0;
   let skipped = 0;
 
-  // Polite batches of 8 DIFFERENT domains concurrently (each domain internally enforces <=2 probes!)
-  const workerCount = 8;
+  // Polite batches of 4 DIFFERENT domains concurrently with 450ms spacing to avoid upstream 429s
+  const workerCount = onlyEvaluated ? 4 : 6;
 
   const worker = async () => {
     while (queue.length > 0) {
@@ -132,14 +173,22 @@ async function main() {
       if (!item) break;
       try {
         const res = await runDomainScan(item.domain, { mode: "on_demand" });
-        sqlStatements.push(buildD1UpsertSql(res, item.category, item.region));
         scanned += 1;
-        if (res.wafActive) wafCount += 1;
-        if (scanned % 25 === 0 || scanned === 1) {
+        if (res.wafActive) {
+          wafCount += 1;
+          if (!onlyEvaluated) {
+            sqlStatements.push(buildD1UpsertSql(res, item.category, item.region));
+          }
+        } else {
+          sqlStatements.push(buildD1UpsertSql(res, item.category, item.region));
+          healedDomains.push(res.hostname);
+        }
+        if (scanned % 20 === 0 || scanned === 1) {
           console.log(
-            `[PROGRESS ${scanned}] ${item.domain.padEnd(24)} ${res.scores.combinedGrade.padEnd(3)} ${String(res.scores.combined ?? "N/A").padStart(3)} [${res.signals.detectedPlatform}]`
+            `[PROGRESS ${scanned}/${scanned + queue.length}] ${item.domain.padEnd(24)} ${res.scores.combinedGrade.padEnd(3)} ${String(res.scores.combined ?? "N/A").padStart(3)} [${res.signals.detectedPlatform}] (healed=${healedDomains.length}, waf=${wafCount})`
           );
         }
+        await new Promise((r) => setTimeout(r, 450));
       } catch (err) {
         skipped += 1;
         console.log(
@@ -159,7 +208,7 @@ async function main() {
     }
   }
 
-  const CHUNK_SIZE = 50;
+  const CHUNK_SIZE = 35;
   const writtenFiles: string[] = [];
   for (let i = 0; i < sqlStatements.length; i += CHUNK_SIZE) {
     const chunkNum = String(Math.floor(i / CHUNK_SIZE) + 1).padStart(2, "0");
@@ -167,9 +216,10 @@ async function main() {
     fs.writeFileSync(outFile, sqlStatements.slice(i, i + CHUNK_SIZE).join("\n\n"), "utf8");
     writtenFiles.push(outFile);
   }
+  fs.writeFileSync(path.join(scriptsDir, ".tmp-healed-domains.txt"), healedDomains.join("\n"), "utf8");
 
   console.log(
-    `\nSummary: ${scanned} scanned (${wafCount} Edge WAF N/A), ${skipped} skipped -> wrote ${writtenFiles.length} SQL chunks.`
+    `\nSummary: ${scanned} scanned (${healedDomains.length} evaluated/healed, ${wafCount} Edge WAF N/A), ${skipped} skipped -> wrote ${writtenFiles.length} SQL chunks.`
   );
 }
 

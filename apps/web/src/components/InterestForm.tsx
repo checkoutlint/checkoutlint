@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { BRAND } from "@checkoutlint/shared";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
 
@@ -51,9 +52,16 @@ export function InterestForm() {
         Request Pro Monitoring, Agency Access, or Enterprise Dataset Sample
       </h2>
       <p className="mt-1.5 text-xs text-slate-400">
-        Self-serve Paddle checkout is opening next. Leave your work email and storefront domain to
-        receive priority onboarding or a custom Top-10,000 telemetry sample. Zero newsletters,
-        zero third-party sharing.
+        Need Pro or Agency monitoring right away?{" "}
+        <Link href="/login?mode=register" className="text-cyan-400 underline">
+          Create a free Monitor Workspace now
+        </Link>
+        , or leave your work email below for Enterprise telemetry samples and priority onboarding.
+        See our{" "}
+        <Link href="/privacy" className="text-cyan-400 underline">
+          Privacy Policy
+        </Link>
+        .
       </p>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -121,7 +129,13 @@ export function InterestForm() {
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <span className="font-mono text-[11px] text-slate-500">
-          Direct enterprise inquiries: {BRAND.emails.partners}
+          Direct enterprise inquiries:{" "}
+          <a
+            href={`mailto:${BRAND.emails.partners}`}
+            className="text-cyan-400 underline hover:text-cyan-300"
+          >
+            {BRAND.emails.partners}
+          </a>
         </span>
         <button
           type="submit"

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BRAND, LEGAL_COPY } from "@checkoutlint/shared";
+import { BRAND, formatGuardrailReason, formatTrackPointsBadge, LEGAL_COPY } from "@checkoutlint/shared";
 import type { CheckResult, FixRecommendation, ScanResult } from "@checkoutlint/shared";
 import { buildAgentFixPrompt, buildSocialShareCopy } from "@/lib/prompt-generator";
 import { FixDrawer } from "./FixDrawer";
@@ -80,10 +80,23 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
   const [rescanning, setRescanning] = useState(false);
   const [rescanMessage, setRescanMessage] = useState<string | null>(null);
   const [showShareModal, setShowShareModal] = useState(false);
+  const [ogLoaded, setOgLoaded] = useState(false);
   const [showBadgeModal, setShowBadgeModal] = useState(false);
   const [badgeTrack, setBadgeTrack] = useState<"combined" | "checkout" | "agentic">("combined");
   const [badgeTheme, setBadgeTheme] = useState<"dark" | "light">("dark");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!showShareModal && !showBadgeModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setShowShareModal(false);
+        setShowBadgeModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showShareModal, showBadgeModal]);
 
   async function copyValue(id: string, text: string) {
     try {
@@ -133,6 +146,12 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
   const trackAChecks = scan.checks.filter((c) => c.pillar === "pillar_1_live_checkout");
   const pillar2Checks = scan.checks.filter((c) => c.pillar === "pillar_2_agentic_protocols");
   const pillar3Checks = scan.checks.filter((c) => c.pillar === "pillar_3_ai_crawlers_licensing");
+  const trackBNotObserved = [...pillar2Checks, ...pillar3Checks].filter(
+    (c) => c.status === "info" && c.maxScore > 0 && c.score < c.maxScore
+  ).length;
+  const guardrailHumanText = formatGuardrailReason(scan.scores.guardrailTriggered);
+  const pluralize = (n: number, singular: string, plural: string) =>
+    `${n} ${n === 1 ? singular : plural}`;
 
   const searchBots = scan.crawlerMatrix.filter(
     (c) => c.bucket === "ai_search_shopping" || c.bucket === "ai_live_user"
@@ -291,29 +310,35 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
             </div>
             <p className="mt-2 font-mono text-xs text-slate-400 tabular-nums">
               Observed: {scan.scannedAt} · Rubric v{scan.rubricVersion} · {scan.probes.length} passive
-              probes · {(scan.totalBytesTransferred / 1024).toFixed(1)} KB ·{" "}
-              {(scan.durationMs / 1000).toFixed(2)}s
+              probes ·{" "}
+              <span className="whitespace-nowrap">
+                {(scan.totalBytesTransferred / 1024).toFixed(1)} KB
+              </span>{" "}
+              · <span className="whitespace-nowrap">{(scan.durationMs / 1000).toFixed(2)}s</span>
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap lg:shrink-0">
             <button
               type="button"
               disabled={rescanning}
               onClick={() => void handleRescan()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3.5 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20 disabled:opacity-50"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-3 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20 disabled:opacity-50"
             >
               {rescanning ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <RefreshCw className="h-3.5 w-3.5" />
               )}
-              <span>Re-scan Now (Free)</span>
+              <span>Re-scan</span>
             </button>
             <button
               type="button"
-              onClick={() => setShowShareModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:text-white"
+              onClick={() => {
+                setOgLoaded(false);
+                setShowShareModal(true);
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:text-white"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>Share</span>
@@ -321,16 +346,16 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
             <button
               type="button"
               onClick={() => setShowBadgeModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:text-white"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:text-white"
             >
               <Code2 className="h-3.5 w-3.5" />
               <span>Embed Badge</span>
             </button>
             <Link
               href={`/opt-out?domain=${encodeURIComponent(scan.hostname)}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 px-3 py-2 text-xs font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-400 transition hover:border-slate-700 hover:text-slate-200"
             >
-              <span>Opt-Out / Dispute</span>
+              <span>Opt-Out</span>
             </Link>
           </div>
         </div>
@@ -397,8 +422,8 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
             >
               {scan.scores.readinessLabel}
             </span>
-            {scan.scores.guardrailTriggered && (
-              <p className="mt-2 text-[11px] text-amber-300">{scan.scores.guardrailTriggered}</p>
+            {guardrailHumanText && (
+              <p className="mt-2 text-[11px] text-amber-300">{guardrailHumanText}</p>
             )}
           </div>
 
@@ -419,12 +444,16 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
                 size={132}
               />
             </div>
-            <div className="flex items-center gap-3 font-mono text-xs text-slate-400 tabular-nums">
+            <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-mono text-xs text-slate-400 tabular-nums">
               <span className="text-emerald-400">{scan.scores.trackA.passedCount} passed</span>
               <span>·</span>
-              <span className="text-amber-400">{scan.scores.trackA.warnCount} advisory</span>
+              <span className="text-amber-400">
+                {pluralize(scan.scores.trackA.warnCount, "advisory", "advisories")}
+              </span>
               <span>·</span>
-              <span className="text-rose-400">{scan.scores.trackA.failedCount} gaps</span>
+              <span className="text-rose-400">
+                {pluralize(scan.scores.trackA.failedCount, "gap", "gaps")}
+              </span>
             </div>
           </div>
 
@@ -445,12 +474,31 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
                 size={132}
               />
             </div>
-            <div className="flex items-center gap-3 font-mono text-xs text-slate-400 tabular-nums">
+            <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-mono text-xs text-slate-400 tabular-nums">
               <span className="text-emerald-400">{scan.scores.trackB.passedCount} passed</span>
               <span>·</span>
-              <span className="text-amber-400">{scan.scores.trackB.warnCount} advisory</span>
-              <span>·</span>
-              <span className="text-rose-400">{scan.scores.trackB.failedCount} gaps</span>
+              <span className="text-amber-400">
+                {pluralize(scan.scores.trackB.warnCount, "advisory", "advisories")}
+              </span>
+              {scan.scores.trackB.failedCount > 0 ? (
+                <>
+                  <span>·</span>
+                  <span className="text-rose-400">
+                    {pluralize(scan.scores.trackB.failedCount, "gap", "gaps")}
+                  </span>
+                </>
+              ) : null}
+              {trackBNotObserved > 0 ? (
+                <>
+                  <span>·</span>
+                  <span className="text-slate-400">{trackBNotObserved} not observed</span>
+                </>
+              ) : scan.scores.trackB.failedCount === 0 ? (
+                <>
+                  <span>·</span>
+                  <span className="text-slate-400">0 gaps</span>
+                </>
+              ) : null}
             </div>
           </div>
         </div>
@@ -496,7 +544,8 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
                 <div>
                   <p className="text-sm font-medium text-slate-100">{fix.title}</p>
                   <p className="mt-0.5 font-mono text-xs text-emerald-400 tabular-nums">
-                    +{fix.pointsRecoverable} pts recoverable · ~{fix.estimatedMinutes} min
+                    {formatTrackPointsBadge(fix.pointsRecoverable, fix.track)} · ~
+                    {fix.estimatedMinutes} min
                   </p>
                 </div>
                 <button
@@ -771,8 +820,8 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
                         </span>
                       </td>
                       <td className="px-4 py-2.5">{probe.redirectHops}</td>
-                      <td className="px-4 py-2.5">{(probe.bytesRead / 1024).toFixed(1)} KB</td>
-                      <td className="px-4 py-2.5">{probe.durationMs} ms</td>
+                      <td className="whitespace-nowrap px-4 py-2.5">{(probe.bytesRead / 1024).toFixed(1)} KB</td>
+                      <td className="whitespace-nowrap px-4 py-2.5">{probe.durationMs} ms</td>
                       <td className="max-w-xs truncate px-4 py-2.5 text-slate-400" title={probe.url}>
                         {probe.url}
                       </td>
@@ -828,13 +877,23 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
               Live 1200×630 dark-mode OpenGraph scorecard card and timestamped telemetry text for
               engineering Slack channels, X, or LinkedIn.
             </p>
-            <div className="mt-3 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+            <div className="relative mt-3 overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+              {!ogLoaded && (
+                <div className="absolute inset-0 flex aspect-[1200/630] items-center justify-center gap-2 bg-slate-950 font-mono text-xs text-slate-400">
+                  <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
+                  <span>Rendering 1200×630 OpenGraph scorecard...</span>
+                </div>
+              )}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`/api/og/${encodeURIComponent(scan.hostname)}`}
                 alt={`${scan.hostname} CheckoutLint web checkout, Apple Pay, Google UCP and Stripe ACP readiness scorecard (${scan.scores.combinedGrade})`}
                 title={`${scan.hostname} Public Protocol Readiness Scorecard — ${BRAND.name}`}
-                className="aspect-[1200/630] w-full object-cover"
+                onLoad={() => setOgLoaded(true)}
+                onError={() => setOgLoaded(true)}
+                className={`aspect-[1200/630] w-full object-cover transition-opacity duration-300 ${
+                  ogLoaded ? "opacity-100" : "opacity-0"
+                }`}
               />
             </div>
             <textarea

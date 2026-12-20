@@ -45,23 +45,47 @@ export function LeaderboardTable({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="relative w-full lg:max-w-xs">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={`Filter ${entries.length} storefronts...`}
-            aria-label="Filter storefronts by domain or vertical"
-            className="w-full rounded-lg border border-slate-800 bg-[#0F172A] py-2 pl-9 pr-3 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500/60 focus:outline-none"
-          />
+      <div className="space-y-2.5">
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
+          <div className="relative w-full md:max-w-xs">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={`Filter ${entries.length} evaluated storefronts...`}
+              aria-label="Filter storefronts by domain or vertical"
+              className="w-full rounded-lg border border-slate-800 bg-[#0F172A] py-2 pl-9 pr-3 font-mono text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-500/60 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: "all", label: "All Signals" },
+              { id: "apple_pay", label: "Apple Pay" },
+              { id: "ucp", label: "Google UCP" },
+              { id: "llms_txt", label: "llms.txt" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setProtocolFilter(tab.id)}
+                className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 font-mono text-xs transition ${
+                  protocolFilter === tab.id
+                    ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                    : "border-slate-800 bg-[#0F172A] text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!hidePlatformTabs &&
-            [
-              { id: "all", label: "All" },
+        {!hidePlatformTabs && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: "all", label: "All Platforms" },
               { id: "shopify", label: "Shopify" },
               { id: "woocommerce", label: "WooCommerce" },
               { id: "bigcommerce", label: "BigCommerce" },
@@ -72,7 +96,7 @@ export function LeaderboardTable({
                 key={tab.id}
                 type="button"
                 onClick={() => setPlatformFilter(tab.id)}
-                className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
                   platformFilter === tab.id
                     ? "border-cyan-500/50 bg-cyan-500/15 text-cyan-300"
                     : "border-slate-800 bg-[#0F172A] text-slate-400 hover:text-slate-200"
@@ -81,29 +105,8 @@ export function LeaderboardTable({
                 {tab.label}
               </button>
             ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {[
-            { id: "all", label: "All Signals" },
-            { id: "apple_pay", label: "Apple Pay" },
-            { id: "ucp", label: "Google UCP" },
-            { id: "llms_txt", label: "llms.txt" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setProtocolFilter(tab.id)}
-              className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs transition ${
-                protocolFilter === tab.id
-                  ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
-                  : "border-slate-800 bg-[#0F172A] text-slate-400 hover:text-slate-200"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-between font-mono text-[11px] text-slate-500">

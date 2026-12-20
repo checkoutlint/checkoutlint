@@ -5,12 +5,12 @@ import { BRAND } from "@checkoutlint/shared";
 import { Check, Clipboard } from "lucide-react";
 
 export function BadgeBuilder() {
-  const [domain, setDomain] = useState("allbirds.com");
+  const [domain, setDomain] = useState("spanx.com");
   const [track, setTrack] = useState<"combined" | "checkout" | "agentic">("combined");
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  const cleanDomain = domain.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0] || "allbirds.com";
+  const cleanDomain = domain.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0] || "spanx.com";
   const badgePath = `/api/badge/${encodeURIComponent(cleanDomain)}.svg?track=${track}&theme=${theme}`;
   const fullBadgeUrl = `${BRAND.origin}${badgePath}`;
   const reportUrl = `${BRAND.origin}/report/${encodeURIComponent(cleanDomain)}`;

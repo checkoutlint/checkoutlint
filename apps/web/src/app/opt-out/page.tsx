@@ -44,9 +44,20 @@ export default async function OptOutPage({
         <p className="mt-2">
           If you cannot add a DNS TXT record or wish to flag a subdomain checkout architecture or
           parser edge case, email{" "}
-          <span className="font-mono text-cyan-300">{BRAND.emails.legal}</span> or{" "}
-          <span className="font-mono text-cyan-300">{BRAND.emails.abuse}</span> from a role-based
-          email on the target domain (e.g., <code className="font-mono">security@</code>,{" "}
+          <a
+            href={`mailto:${BRAND.emails.legal}`}
+            className="font-mono text-cyan-300 underline hover:text-cyan-200"
+          >
+            {BRAND.emails.legal}
+          </a>{" "}
+          or{" "}
+          <a
+            href={`mailto:${BRAND.emails.abuse}`}
+            className="font-mono text-cyan-300 underline hover:text-cyan-200"
+          >
+            {BRAND.emails.abuse}
+          </a>{" "}
+          from a role-based email on the target domain (e.g., <code className="font-mono">security@</code>,{" "}
           <code className="font-mono">engineering@</code>, or{" "}
           <code className="font-mono">legal@</code>). All opt-outs, technical disputes, and
           re-scans are strictly free.

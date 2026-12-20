@@ -15,6 +15,16 @@ import {
 import { handleLeaderboard } from "./handlers/leaderboard.js";
 import { handleGlobalStats, handleInterestLead } from "./handlers/interest.js";
 import { handleMcpRequest } from "./handlers/mcp.js";
+import {
+  handleAppAddDomain,
+  handleAppCheckDomain,
+  handleAppDeleteDomain,
+  handleAppMe,
+  handleAppTestAlert,
+  handleAuthLogin,
+  handleAuthLogout,
+  handleAuthRegister,
+} from "./handlers/monitor-app.js";
 import { runDueMonitoringChecks } from "./handlers/monitor-cron.js";
 import { handlePaddleWebhook } from "./handlers/paddle-webhook.js";
 import { handleOptOutInitiate, handleOptOutVerify } from "./handlers/opt-out.js";
@@ -223,6 +233,35 @@ export default {
         return withCorsHeaders(res, request);
       }
 
+      // Pro Monitor MVP Auth & Workspace Endpoints (Cookie scoped strictly to /login + /app)
+      if (pathname === "/api/v1/auth/register" && request.method === "POST") {
+        return handleAuthRegister(request, env);
+      }
+      if (pathname === "/api/v1/auth/login" && request.method === "POST") {
+        return handleAuthLogin(request, env);
+      }
+      if (pathname === "/api/v1/auth/logout" && request.method === "POST") {
+        return handleAuthLogout(request);
+      }
+      if (pathname === "/api/v1/app/me" && request.method === "GET") {
+        return handleAppMe(request, env);
+      }
+      if (pathname === "/api/v1/app/domains" && request.method === "POST") {
+        return handleAppAddDomain(request, env);
+      }
+      if (pathname.startsWith("/api/v1/app/domains/") && pathname.endsWith("/check") && request.method === "POST") {
+        const id = pathname.slice("/api/v1/app/domains/".length, -"/check".length);
+        return handleAppCheckDomain(request, decodeURIComponent(id), env);
+      }
+      if (pathname.startsWith("/api/v1/app/domains/") && pathname.endsWith("/test-alert") && request.method === "POST") {
+        const id = pathname.slice("/api/v1/app/domains/".length, -"/test-alert".length);
+        return handleAppTestAlert(request, decodeURIComponent(id), env);
+      }
+      if (pathname.startsWith("/api/v1/app/domains/") && request.method === "DELETE") {
+        const id = pathname.slice("/api/v1/app/domains/".length);
+        return handleAppDeleteDomain(request, decodeURIComponent(id), env);
+      }
+
       // Read-Only MCP JSON-RPC 2.0 Server
       if (pathname === "/api/v1/mcp" && request.method === "POST") {
         const res = await handleMcpRequest(request, env, ctx);
@@ -250,11 +289,17 @@ export default {
   },
 
   async queue(batch: MessageBatch<BatchCrawlJob>, env: WorkerEnv): Promise<void> {
-    for (const msg of batch.messages) {
+    for (let idx = 0; idx < batch.messages.length; idx++) {
+      const msg = batch.messages[idx]!;
       const domain = msg.body?.domain;
       if (!domain) {
         msg.ack();
         continue;
+      }
+
+      // Polite inter-domain spacing within a queue batch to avoid shared-CDN 429 bursts
+      if (idx > 0) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
       }
 
       try {
@@ -262,12 +307,30 @@ export default {
           mode: "batch",
           optOutChecker: (host, root) => isDomainOptedOut(env.OPT_OUT_KV, host, root),
         });
-        await Promise.all([
-          env.SCAN_CACHE.put(`scan:v1:${result.hostname}`, JSON.stringify(result), {
+
+        const rootStatus = result.probes.find((p) => p.id === "https_root")?.statusCode ?? null;
+        if (result.signals.reachability === "rate_limited" || rootStatus === 429) {
+          const backoffSeconds = Math.min(3600, 300 * Math.max(1, msg.attempts));
+          console.warn(
+            JSON.stringify({
+              event: "batch_crawl_429_backoff",
+              domain,
+              attempts: msg.attempts,
+              delaySeconds: backoffSeconds,
+            })
+          );
+          if (msg.attempts < 3) {
+            msg.retry({ delaySeconds: backoffSeconds });
+            continue;
+          }
+        }
+
+        const persistOutcome = await persistScanResult(env.DB, result, "batch_crawl");
+        if (!persistOutcome.preservedPreviousValid) {
+          await env.SCAN_CACHE.put(`scan:v1:${result.hostname}`, JSON.stringify(result), {
             expirationTtl: 86_400,
-          }),
-          persistScanResult(env.DB, result, "batch_crawl"),
-        ]);
+          });
+        }
         msg.ack();
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -278,8 +341,9 @@ export default {
         ) {
           msg.ack();
         } else {
+          const backoffSeconds = Math.min(3600, 180 * Math.max(1, msg.attempts));
           console.error(JSON.stringify({ event: "batch_crawl_retry", domain, error: message }));
-          msg.retry();
+          msg.retry({ delaySeconds: backoffSeconds });
         }
       }
     }
@@ -302,15 +366,39 @@ export default {
             })
           );
         } else if (controller.cron === "0 4 * * 1") {
+          // Staggered, platform-interleaved batch crawl (prevents hitting same CDN/Shopify bursts with 429)
           const due = await env.DB.prepare(
-            `SELECT domain FROM domains
+            `SELECT domain, COALESCE(platform_tag, 'unknown') AS platform_tag FROM domains
              WHERE curated_tier >= 1 AND opt_out_status = 'active'
              ORDER BY COALESCE(last_scanned_at, '1970-01-01') ASC
-             LIMIT 100`
-          ).all<{ domain: string }>();
+             LIMIT 40`
+          ).all<{ domain: string; platform_tag: string }>();
 
-          const messages = (due.results ?? []).map((row) => ({
-            body: { domain: row.domain, mode: "batch" as const },
+          const buckets = new Map<string, string[]>();
+          for (const row of due.results ?? []) {
+            const list = buckets.get(row.platform_tag) ?? [];
+            list.push(row.domain);
+            buckets.set(row.platform_tag, list);
+          }
+
+          // Round-robin interleave across platforms so Shopify/Cloudflare stores never fire consecutively
+          const interleaved: string[] = [];
+          const keys = Array.from(buckets.keys());
+          let remaining = true;
+          while (remaining) {
+            remaining = false;
+            for (const k of keys) {
+              const list = buckets.get(k);
+              if (list && list.length > 0) {
+                interleaved.push(list.shift()!);
+                remaining = true;
+              }
+            }
+          }
+
+          const messages = interleaved.map((domain, idx) => ({
+            body: { domain, mode: "batch" as const },
+            delaySeconds: Math.min(43_200, idx * 25 + Math.floor(Math.random() * 15)),
           }));
           if (messages.length > 0) {
             await env.CRAWL_QUEUE.sendBatch(messages);

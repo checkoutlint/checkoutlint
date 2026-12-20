@@ -15,9 +15,9 @@ import {
 } from "lucide-react";
 
 const CURATED_SAMPLES = [
-  { domain: "allbirds.com", hint: "Shopify · Live UCP + Apple Pay" },
-  { domain: "shopify.com", hint: "Apex/www Parity + llms.txt" },
-  { domain: "stripe.com", hint: "Payments CSP + HSTS" },
+  { domain: "spanx.com", hint: "Shopify · Apple Pay + UCP + llms.txt" },
+  { domain: "carawayhome.com", hint: "Shopify · Live UCP + Track A 95" },
+  { domain: "beardbrand.com", hint: "Shopify · Apple Pay + Live UCP" },
 ];
 
 export function ScannerHero() {
@@ -29,19 +29,25 @@ export function ScannerHero() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
+      abortRef.current?.abort();
     };
   }, []);
 
   async function startScan(rawTarget: string) {
     const cleaned = rawTarget.trim();
     if (!cleaned) {
-      setErrorMsg("Enter any storefront domain or HTTPS URL (for example, allbirds.com).");
+      setErrorMsg("Enter any storefront domain or HTTPS URL (for example, spanx.com).");
       return;
     }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setErrorMsg(null);
     setScanning(true);
@@ -62,6 +68,7 @@ export function ScannerHero() {
           Accept: "text/event-stream",
         },
         body: JSON.stringify({ url: cleaned }),
+        signal: controller.signal,
       });
 
       if (!response.ok) {
@@ -127,6 +134,9 @@ export function ScannerHero() {
       }
     } catch (err) {
       if (timerRef.current) clearInterval(timerRef.current);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       setScanning(false);
       setErrorMsg(err instanceof Error ? err.message : "Unable to complete scan.");
     }
@@ -174,7 +184,7 @@ export function ScannerHero() {
               value={inputUrl}
               onChange={(e) => setInputUrl(e.target.value)}
               disabled={scanning}
-              placeholder="allbirds.com or shop.brand.com"
+              placeholder="spanx.com or shop.brand.com"
               aria-label="Storefront domain or URL"
               className="w-full bg-transparent font-mono text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none sm:text-base"
               autoComplete="off"

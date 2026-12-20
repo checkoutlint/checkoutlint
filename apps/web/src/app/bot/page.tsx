@@ -60,8 +60,14 @@ Disallow: /`}</code>
             <Link href="/opt-out" className="text-cyan-400 underline">
               Domain Opt-Out Portal
             </Link>{" "}
-            or email <span className="font-mono text-slate-200">{BRAND.emails.abuse}</span> (24-hour
-            SLA).
+            or email{" "}
+            <a
+              href={`mailto:${BRAND.emails.abuse}`}
+              className="font-mono text-cyan-300 underline hover:text-cyan-200"
+            >
+              {BRAND.emails.abuse}
+            </a>{" "}
+            (24-hour SLA).
           </p>
         </section>
       </div>

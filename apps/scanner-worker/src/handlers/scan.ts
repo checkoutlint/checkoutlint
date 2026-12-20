@@ -48,7 +48,7 @@ export async function handleGetReport(
   }
 
   const cached = await env.SCAN_CACHE.get<ScanResult>(cacheKey(target.canonicalHost), "json");
-  if (cached) {
+  if (cached && !cached.wafActive) {
     return Response.json(
       { cached: true, result: cached },
       {
@@ -59,6 +59,26 @@ export async function handleGetReport(
   }
 
   const fromDb = await getLatestScanForDomain(env.DB, target.canonicalHost);
+  if (fromDb && !fromDb.wafActive) {
+    return Response.json(
+      { cached: true, result: fromDb },
+      {
+        status: 200,
+        headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" },
+      }
+    );
+  }
+
+  if (cached) {
+    return Response.json(
+      { cached: true, result: cached },
+      {
+        status: 200,
+        headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" },
+      }
+    );
+  }
+
   if (!fromDb) {
     return Response.json(
       { error: "REPORT_NOT_FOUND", message: `No cached scan found for ${target.canonicalHost}.` },
@@ -208,12 +228,12 @@ export async function handleScanRequest(
     isDomainOptedOut(env.OPT_OUT_KV, host, etldPlusOne);
 
   const persistAll = async (result: ScanResult): Promise<void> => {
-    await Promise.allSettled([
-      env.SCAN_CACHE.put(cacheKey(result.hostname), JSON.stringify(result), {
+    const dbOutcome = await persistScanResult(env.DB, result, forceRescan ? "rescan" : "on_demand");
+    if (!dbOutcome.preservedPreviousValid) {
+      await env.SCAN_CACHE.put(cacheKey(result.hostname), JSON.stringify(result), {
         expirationTtl: SCAN_CACHE_TTL_SECONDS,
-      }),
-      persistScanResult(env.DB, result, forceRescan ? "rescan" : "on_demand"),
-    ]);
+      });
+    }
   };
 
   // 5A. Live Server-Sent Events (SSE) Streaming Response

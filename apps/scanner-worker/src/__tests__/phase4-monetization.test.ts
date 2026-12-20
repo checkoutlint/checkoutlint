@@ -3,6 +3,14 @@ import type { ScanResult } from "@checkoutlint/shared";
 import { buildSlackAlertPayload, detectRegressions } from "../handlers/monitor-cron.js";
 import { verifyPaddleSignature } from "../handlers/paddle-webhook.js";
 import { decryptAlertDestination, encryptAlertDestination } from "../security/aes-gcm.js";
+import {
+  buildSessionSetCookieHeader,
+  extractSessionCookie,
+  hashPassword,
+  signSessionToken,
+  verifyPassword,
+  verifySessionToken,
+} from "../security/auth-crypto.js";
 
 function makeBaseScan(overrides: Partial<ScanResult> = {}): ScanResult {
   return {
@@ -180,5 +188,33 @@ describe("Phase 4 Monetization & Regression Watchdog", () => {
     // Neutral WAF never triggers false regression alarm
     const wafScan = makeBaseScan({ wafActive: true });
     expect(detectRegressions(prev, wafScan)).toEqual([]);
+  });
+
+  it("hashes passwords with PBKDF2-SHA256 and signs/verifies HttpOnly session cookies", async () => {
+    const hash = await hashPassword("Sup3rS3cureMonitor!");
+    expect(hash.startsWith("pbkdf2_sha256:100000:")).toBe(true);
+    expect(await verifyPassword("Sup3rS3cureMonitor!", hash)).toBe(true);
+    expect(await verifyPassword("wrong-password", hash)).toBe(false);
+
+    const secret = "session-signing-secret-test-key";
+    const token = await signSessionToken({ userId: "usr_123", email: "eng@merchant.com" }, secret, 3600);
+    const claims = await verifySessionToken(token, secret);
+    expect(claims?.userId).toBe("usr_123");
+    expect(claims?.email).toBe("eng@merchant.com");
+
+    // Reject tampered signature or wrong secret
+    expect(await verifySessionToken(`${token}x`, secret)).toBeNull();
+    expect(await verifySessionToken(token, "wrong-secret")).toBeNull();
+
+    const setCookie = buildSessionSetCookieHeader(token, true);
+    expect(setCookie).toContain("cl_session=");
+    expect(setCookie).toContain("HttpOnly");
+    expect(setCookie).toContain("Secure");
+    expect(setCookie).toContain("SameSite=Lax");
+
+    const req = new Request("https://checkoutlint.dev/api/v1/app/me", {
+      headers: { Cookie: `foo=bar; cl_session=${encodeURIComponent(token)}` },
+    });
+    expect(extractSessionCookie(req)).toBe(token);
   });
 });

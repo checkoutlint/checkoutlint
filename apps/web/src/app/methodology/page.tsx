@@ -1,38 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BRAND } from "@checkoutlint/shared";
+import { BRAND, RUBRIC_V2026_4 } from "@checkoutlint/shared";
 
 export const metadata: Metadata = {
   title: `Open Scoring Methodology (Rubric v${BRAND.rubricVersion})`,
   description: `Transparent dual-track scoring weights, grade cutoffs, passive endpoint list, and Edge WAF neutrality rules for ${BRAND.name} Rubric v${BRAND.rubricVersion}.`,
 };
 
-const TRACK_A_ROWS = [
-  { id: "P1_APPLE_PAY_DOMAIN", title: "Apple Pay Domain Association (.well-known)", points: 25, scope: "Direct HTTP 200, 0 redirects, hex-JSON validity, apex/www sibling parity" },
-  { id: "P1_STRUCTURED_COMMERCE_SCHEMA", title: "Schema.org Commerce JSON-LD", points: 25, scope: "Organization, Product, Offer, price/currency, availability, ReturnPolicy, ShippingDetails" },
-  { id: "P1_HTTPS_TLS_HSTS", title: "HTTPS Transport, Redirect & HSTS", points: 20, scope: "HTTPS reachability, HTTP -> HTTPS 301/308 redirect, HSTS max-age >= 1 year" },
-  { id: "P1_CSP_PAYMENT_SAFETY", title: "Payment-Safe Content-Security-Policy", points: 10, scope: "Validates frame/script/connect compatibility with detected payment rails" },
-  { id: "P1_PERMISSIONS_POLICY_PAYMENT", title: "Permissions-Policy Payment Directive", points: 10, scope: "Checks that Permissions-Policy does not block payment=()" },
-  { id: "P1_STOREFRONT_SSR_HEALTH", title: "Storefront SSR Reachability & Content Ratio", points: 10, scope: "Verifies server-rendered storefront HTML is readable without headless JS" },
-];
-
-const TRACK_B_ROWS = [
-  { id: "P2_GOOGLE_UCP_AP2", title: "Google UCP & AP2 Mandate (/.well-known/ucp)", points: 24, scope: "Date-versioned UCP manifest, HTTPS services, capabilities & AP2 extension" },
-  { id: "P3_AI_SEARCH_CRAWLERS", title: "RFC 9309 Two-Bucket AI Search Crawlers", points: 22, scope: "Scores live AI search/shopping bots only (blocking model training bots = 0 penalty)" },
-  { id: "P2_STRIPE_OPENAI_ACP", title: "OpenAI & Stripe ACP (/.well-known/acp.json)", points: 20, scope: "Valid ACP JSON schema, API version, REST/MCP transports" },
-  { id: "P2_A2A_AGENT_CARD", title: "A2A v1.0 Agent Card (/.well-known/agent-card.json)", points: 10, scope: "Standard A2A v1.0 card with HTTPS endpoint and declared skills" },
-  { id: "P3_LLMS_TXT", title: "AI Navigation (/llms.txt & /llms-full.txt)", points: 10, scope: "Valid Markdown H1 + summary + structured catalog/policy links" },
-  { id: "P3_CONTENT_LICENSING_GOV", title: "Content-Signal, RSL 1.0 & W3C TDMRep", points: 8, scope: "Machine-readable AI content governance and consistency with robots.txt" },
-  { id: "P2_MCP_WEBMCP_SIGNALS", title: "MCP Server Card & WebMCP Hints", points: 4, scope: "/.well-known/mcp/server-card.json or declarative WebMCP markup" },
-  { id: "P2_AGENT_AUTH_RFC9421_X402", title: "RFC 9421 Key Directory & x402 Signals", points: 2, scope: "HTTP Message Signatures directory or Payment-Required header presence" },
-];
-
 export default function MethodologyPage() {
+  const trackATotal = RUBRIC_V2026_4.trackA.reduce((sum, r) => sum + r.maxPoints, 0);
+  const trackBTotal = RUBRIC_V2026_4.trackB.reduce((sum, r) => sum + r.maxPoints, 0);
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
       <div className="border-b border-slate-800 pb-6">
         <span className="font-mono text-xs uppercase tracking-wider text-cyan-400">
-          Open Standard · Rubric v{BRAND.rubricVersion}
+          Open Standard · Rubric v{RUBRIC_V2026_4.version}
         </span>
         <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-50">
           Scoring Methodology &amp; Neutrality Charter
@@ -40,7 +23,9 @@ export default function MethodologyPage() {
         <p className="mt-3 text-sm leading-relaxed text-slate-300">
           Every grade produced by {BRAND.name} is deterministic, reproducible with standard{" "}
           <code className="font-mono text-slate-200">curl</code> requests, and grounded solely in
-          publicly reachable HTTP and DNS observations at a logged UTC timestamp.
+          publicly reachable HTTP and DNS observations at a logged UTC timestamp. Both this page and
+          the live scanner derive directly from the shared{" "}
+          <code className="font-mono text-slate-200">RUBRIC_V2026_4</code> schema.
         </p>
       </div>
 
@@ -62,7 +47,7 @@ export default function MethodologyPage() {
 
         <section className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
           <h2 className="text-lg font-semibold text-slate-100">
-            Track A — Live Checkout &amp; Digital Wallet Hygiene (65% Weight · 100 pts)
+            Track A — Live Checkout &amp; Digital Wallet Hygiene (65% Weight · {trackATotal} pts)
           </h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -75,14 +60,21 @@ export default function MethodologyPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                {TRACK_A_ROWS.map((row) => (
+                {RUBRIC_V2026_4.trackA.map((row) => (
                   <tr key={row.id}>
                     <td className="py-2.5 pr-4 font-mono text-[11px] text-cyan-300">{row.id}</td>
                     <td className="py-2.5 pr-4 font-medium text-slate-100">{row.title}</td>
-                    <td className="py-2.5 pr-4 text-right font-mono tabular-nums">{row.points}</td>
+                    <td className="py-2.5 pr-4 text-right font-mono tabular-nums">{row.maxPoints}</td>
                     <td className="py-2.5 text-slate-400">{row.scope}</td>
                   </tr>
                 ))}
+                <tr className="bg-slate-950/50 font-mono font-semibold text-slate-100">
+                  <td className="py-2.5 pr-4" colSpan={2}>
+                    Track A Total (65% of Combined Score)
+                  </td>
+                  <td className="py-2.5 pr-4 text-right tabular-nums text-cyan-300">{trackATotal}</td>
+                  <td className="py-2.5 text-slate-400">6 checks</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -90,8 +82,13 @@ export default function MethodologyPage() {
 
         <section className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
           <h2 className="text-lg font-semibold text-slate-100">
-            Track B — Agentic Commerce &amp; AI Crawler Governance (35% Weight · 100 pts)
+            Track B — Agentic Commerce &amp; AI Crawler Governance (35% Weight · {trackBTotal} pts)
           </h2>
+          <p className="mt-1.5 text-xs text-slate-400">
+            Split evenly between Pillar 2 — Cross-Protocol Agentic Commerce (50 Track B pts / 17.5%
+            overall) and Pillar 3 — AI Bot Reachability, /llms.txt &amp; Content Governance (50 Track
+            B pts / 17.5% overall).
+          </p>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-800 font-mono text-slate-400">
@@ -103,14 +100,29 @@ export default function MethodologyPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70 text-slate-300">
-                {TRACK_B_ROWS.map((row) => (
+                {RUBRIC_V2026_4.trackB.map((row) => (
                   <tr key={row.id}>
                     <td className="py-2.5 pr-4 font-mono text-[11px] text-emerald-300">{row.id}</td>
                     <td className="py-2.5 pr-4 font-medium text-slate-100">{row.title}</td>
-                    <td className="py-2.5 pr-4 text-right font-mono tabular-nums">{row.points}</td>
+                    <td className="py-2.5 pr-4 text-right font-mono tabular-nums">{row.maxPoints}</td>
                     <td className="py-2.5 text-slate-400">{row.scope}</td>
                   </tr>
                 ))}
+                {RUBRIC_V2026_4.nonVerifiableTransparency.map((row) => (
+                  <tr key={row.id} className="bg-indigo-500/5">
+                    <td className="py-2.5 pr-4 font-mono text-[11px] text-indigo-300">{row.id}</td>
+                    <td className="py-2.5 pr-4 font-medium text-slate-200">{row.title}</td>
+                    <td className="py-2.5 pr-4 text-right font-mono tabular-nums text-indigo-300">0</td>
+                    <td className="py-2.5 text-slate-400">{row.scope}</td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-950/50 font-mono font-semibold text-slate-100">
+                  <td className="py-2.5 pr-4" colSpan={2}>
+                    Track B Total (35% of Combined Score)
+                  </td>
+                  <td className="py-2.5 pr-4 text-right tabular-nums text-emerald-300">{trackBTotal}</td>
+                  <td className="py-2.5 text-slate-400">9 scored checks + 1 transparency check</td>
+                </tr>
               </tbody>
             </table>
           </div>

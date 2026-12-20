@@ -70,10 +70,10 @@ export const PROTOCOL_GUIDES: ProtocolGuide[] = [
     name: "Google Universal Commerce Protocol (UCP) & AP2",
     category: "Agentic Commerce",
     track: "Track B (35%)",
-    maxPoints: 24,
+    maxPoints: 30,
     endpointPath: "/.well-known/ucp",
     summary:
-      "Open JSON discovery profile enabling AI shopping agents to locate storefront checkout services, capability schemas, and cryptographic AP2 payment mandate extensions.",
+      "Open JSON discovery profile earning 24 pts (P2_AGENTIC_CHECKOUT_CORE) plus up to 6 pts for AP2 payment mandates, public signing_keys, RFC 9421, or x402 (P2_AGENTIC_TRUST_MANDATES).",
     whatWeCheck: [
       "HTTP 200 JSON payload at /.well-known/ucp with a valid date-versioned ucp.version string (YYYY-MM-DD).",
       "Non-empty ucp.services declarations exposing HTTPS REST, MCP, or A2A transport endpoints.",
@@ -115,10 +115,10 @@ export const PROTOCOL_GUIDES: ProtocolGuide[] = [
     name: "OpenAI & Stripe Agentic Commerce Protocol (ACP)",
     category: "Agentic Commerce",
     track: "Track B (35%)",
-    maxPoints: 20,
+    maxPoints: 8,
     endpointPath: "/.well-known/acp.json",
     summary:
-      "Machine-readable commerce manifest declaring REST or MCP agentic checkout endpoints and delegated payment capabilities compatible with OpenAI and Stripe ACP flows.",
+      "Machine-readable commerce manifest earning full 24 pts as primary protocol (P2_AGENTIC_CHECKOUT_CORE) OR +8 pts for cross-protocol UCP + ACP interoperability (P2_AGENTIC_MULTI_PROTOCOL).",
     whatWeCheck: [
       "HTTP 200 JSON response at /.well-known/acp.json with api_version or spec_version.",
       "Declared REST checkout base URL or MCP endpoint over HTTPS.",
@@ -153,10 +153,10 @@ export const PROTOCOL_GUIDES: ProtocolGuide[] = [
     name: "Agent2Agent (A2A v1.0) Agent Card & MCP",
     category: "Agentic Commerce",
     track: "Track B (35%)",
-    maxPoints: 14,
+    maxPoints: 12,
     endpointPath: "/.well-known/agent-card.json",
     summary:
-      "Standardized Agent Card manifest (A2A v1.0) and MCP Server Card allowing autonomous shopping and support agents to discover storefront skills and endpoints.",
+      "Standardized A2A v1.0 Agent Card (8 pts — P2_A2A_AGENT_CARD) and MCP Server Card / WebMCP discovery (4 pts — P2_MCP_WEBMCP_DISCOVERY) totaling 12 Track B pts.",
     whatWeCheck: [
       "Valid JSON at /.well-known/agent-card.json containing name, url, version, and skills array.",
       "Distinguishes A2A v1.0 path from legacy 0.x paths.",
@@ -217,13 +217,13 @@ export const PROTOCOL_GUIDES: ProtocolGuide[] = [
   },
   {
     slug: "rsl",
-    name: "AI Crawlers, Content-Signal, RSL 1.0 & W3C TDMRep",
+    name: "AI Crawlers, Reachability, Content-Signal, RSL 1.0 & W3C TDMRep",
     category: "AI Crawlers & Licensing",
     track: "Track B (35%)",
-    maxPoints: 30,
+    maxPoints: 40,
     endpointPath: "/robots.txt & /.well-known/tdmrep.json",
     summary:
-      "Two-Bucket RFC 9309 crawler evaluation paired with explicit machine-readable AI content licensing signals (Cloudflare Content-Signal, RSL 1.0, W3C TDMRep).",
+      "Two-Bucket RFC 9309 AI Search Crawlers (22 pts), Live Programmatic Reachability (8 pts), and Machine-Readable Content Governance across Content-Signal, RSL 1.0, and W3C TDMRep (10 pts).",
     whatWeCheck: [
       "Bucket 1 (Scored 22 pts): Live AI search and shopping retrieval agents (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Googlebot).",
       "Bucket 2 (Neutral — 0 pts penalty to block): Model training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, Meta-ExternalAgent).",

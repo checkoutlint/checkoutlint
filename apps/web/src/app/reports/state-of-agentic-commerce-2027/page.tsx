@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BRAND } from "@checkoutlint/shared";
 import { fetchLiveLeaderboardFromScanner, fetchLiveStatsFromScanner } from "@/lib/cf-bridge";
 import { CURATED_LEADERBOARD_ENTRIES } from "@/lib/curated-store";
-import { Download, FileJson, FileSpreadsheet, ShieldCheck } from "lucide-react";
+import { ArrowRight, FileJson, FileSpreadsheet, ShieldCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -104,8 +104,8 @@ export default async function StateOfAgenticCommercePage() {
             href="/leaderboard"
             className="inline-flex items-center gap-2 rounded-xl border border-slate-800 px-4 py-2.5 text-xs font-medium text-slate-300 hover:border-slate-700 hover:text-white"
           >
-            <Download className="h-4 w-4" />
             <span>Browse Live Index</span>
+            <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       </div>
@@ -194,9 +194,16 @@ export default async function StateOfAgenticCommercePage() {
           <p className="mt-2 text-xs text-slate-300">
             Journalists, DevRel teams, and researchers may cite and redistribute this dataset freely
             under CC-BY-4.0 with attribution to <strong>{BRAND.name}</strong> ({BRAND.origin}).
-            Cohort size in live Cloudflare D1 snapshot: {entries.length} curated
-            domains. For Top-10,000 / Top-100,000 longitudinal Parquet exports, contact{" "}
-            <span className="font-mono text-cyan-300">{BRAND.emails.partners}</span>.
+            Cohort size in live Cloudflare D1 snapshot: {stats.curatedTotal} curated domains (
+            {stats.evaluatedCount} evaluated · {stats.wafActiveCount} Edge WAF N/A). For Top-10,000
+            / Top-100,000 longitudinal Parquet exports, contact{" "}
+            <a
+              href={`mailto:${BRAND.emails.partners}`}
+              className="font-mono text-cyan-300 hover:underline"
+            >
+              {BRAND.emails.partners}
+            </a>
+            .
           </p>
         </section>
       </div>

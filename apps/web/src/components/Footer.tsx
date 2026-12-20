@@ -68,7 +68,12 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/pricing" className="hover:text-cyan-400">
-                  Pricing & Pro Monitoring
+                  Pricing &amp; Pro Monitoring
+                </Link>
+              </li>
+              <li>
+                <Link href="/login" className="hover:text-cyan-400">
+                  Monitor Dashboard Login
                 </Link>
               </li>
             </ul>
@@ -76,7 +81,7 @@ export function Footer() {
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Trust, Ethics & Legal
+              Trust, Ethics &amp; Legal
             </h3>
             <ul className="mt-3 space-y-2 text-xs text-slate-400">
               <li>
@@ -91,17 +96,22 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/opt-out" className="hover:text-cyan-400">
-                  Domain Opt-Out & Dispute
+                  Domain Opt-Out &amp; Dispute
+                </Link>
+              </li>
+              <li>
+                <Link href="/support" className="hover:text-cyan-400">
+                  Support &amp; Contact Directory
                 </Link>
               </li>
               <li>
                 <Link href="/privacy" className="hover:text-cyan-400">
-                  Privacy Policy (Zero-PII)
+                  Privacy Policy &amp; Data Handling
                 </Link>
               </li>
               <li>
                 <Link href="/terms" className="hover:text-cyan-400">
-                  Terms of Service & AUP
+                  Terms of Service &amp; Refund Policy
                 </Link>
               </li>
               <li>
@@ -115,10 +125,21 @@ export function Footer() {
 
         <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-slate-800/70 pt-6 text-[11px] text-slate-500 sm:flex-row sm:items-center">
           <span>
-            © {new Date().getUTCFullYear()} {BRAND.legalEntity.name} ({BRAND.name}). Independent public protocol readiness telemetry.
+            © {new Date().getUTCFullYear()} {BRAND.legalEntity.name} ({BRAND.name}) · Albuquerque, NM, USA. Independent public protocol readiness telemetry.
           </span>
           <span className="font-mono">
-            Contact: {BRAND.emails.contact} · {BRAND.emails.legal} · {BRAND.emails.abuse}
+            Contact:{" "}
+            <a href={`mailto:${BRAND.emails.contact}`} className="hover:text-cyan-400 underline">
+              {BRAND.emails.contact}
+            </a>{" "}
+            ·{" "}
+            <a href={`mailto:${BRAND.emails.legal}`} className="hover:text-cyan-400 underline">
+              {BRAND.emails.legal}
+            </a>{" "}
+            ·{" "}
+            <a href={`mailto:${BRAND.emails.abuse}`} className="hover:text-cyan-400 underline">
+              {BRAND.emails.abuse}
+            </a>
           </span>
         </div>
       </div>

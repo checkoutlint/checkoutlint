@@ -63,10 +63,11 @@ export async function persistScanResult(
   db: D1Database,
   result: ScanResult,
   scanMode: "on_demand" | "rescan" | "batch_crawl" | "api" | "monitor"
-): Promise<void> {
+): Promise<{ preservedPreviousValid: boolean }> {
   const existing = await db
     .prepare(
-      `SELECT curated_tier, opt_out_status, latest_grade, has_apple_pay, has_ucp, has_acp, has_a2a, has_llms_txt, sitemap_lastmod
+      `SELECT curated_tier, opt_out_status, latest_grade, latest_waf_active, latest_combined_score,
+              has_apple_pay, has_ucp, has_acp, has_a2a, has_llms_txt, sitemap_lastmod
        FROM domains WHERE domain = ?1`
     )
     .bind(result.hostname)
@@ -74,6 +75,8 @@ export async function persistScanResult(
       curated_tier: number;
       opt_out_status: string;
       latest_grade: string | null;
+      latest_waf_active: number | null;
+      latest_combined_score: number | null;
       has_apple_pay: number;
       has_ucp: number;
       has_acp: number;
@@ -88,6 +91,48 @@ export async function persistScanResult(
   const signalCount = countEvaluatedSignals(result);
   const rootProbe = result.probes.find((p) => p.id === "https_root");
   const httpStatus = rootProbe?.statusCode ?? null;
+
+  // P0.1 Guard: Never overwrite a previously valid evaluated report with a transient 429 or batch Edge WAF (N/A)
+  const hadValidSnapshot =
+    existing !== null &&
+    existing !== undefined &&
+    existing.latest_waf_active === 0 &&
+    existing.latest_combined_score !== null;
+  const isTransientWafOr429 =
+    result.wafActive &&
+    (result.signals.reachability === "rate_limited" ||
+      httpStatus === 429 ||
+      httpStatus === 503 ||
+      scanMode === "batch_crawl");
+
+  if (hadValidSnapshot && isTransientWafOr429) {
+    // Keep domains table pointing to last valid evaluated snapshot; record ephemeral telemetry scan only
+    const transientExpiry = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+    await db
+      .prepare(
+        `INSERT INTO scans (
+          id, domain, scan_mode, rubric_version, http_status,
+          track_a_score, track_b_score, combined_score, grade, readiness_tier,
+          waf_active, signal_count, duration_ms, total_bytes_transferred,
+          result_json, scanned_at, expires_at
+        ) VALUES (?1, ?2, ?3, ?4, ?5, NULL, NULL, NULL, 'N/A', 'waf_unverified', 1, ?6, ?7, ?8, ?9, ?10, ?11)`
+      )
+      .bind(
+        result.scanId,
+        result.hostname,
+        scanMode,
+        result.rubricVersion,
+        httpStatus,
+        signalCount,
+        result.durationMs,
+        result.totalBytesTransferred,
+        JSON.stringify(result),
+        result.scannedAt,
+        transientExpiry
+      )
+      .run();
+    return { preservedPreviousValid: true };
+  }
 
   const p = result.signals.protocols;
   const hasApplePay = p.applePayDomainVerified ? 1 : 0;
@@ -242,6 +287,7 @@ export async function persistScanResult(
         expiresAt
       ),
   ]);
+  return { preservedPreviousValid: false };
 }
 
 export async function getLatestScanForDomain(

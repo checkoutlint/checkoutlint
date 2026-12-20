@@ -250,5 +250,118 @@ export async function runDueMonitoringChecks(env: WorkerEnv): Promise<{
     }
   }
 
+  // Also check user-configured Pro Monitor MVP domains due for daily or 6h checks
+  interface DueUserDomainRow {
+    id: string;
+    domain: string;
+    cadence: string;
+    alert_channel: string;
+    alert_webhook_encrypted: string | null;
+    last_checked_at: string | null;
+  }
+
+  try {
+    const cutoff6h = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
+    const cutoff24h = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const userDue = await env.DB.prepare(
+      `SELECT id, domain, cadence, alert_channel, alert_webhook_encrypted, last_checked_at
+       FROM user_monitored_domains
+       WHERE last_checked_at IS NULL
+          OR (cadence = '6h' AND last_checked_at <= ?1)
+          OR (cadence != '6h' AND last_checked_at <= ?2)
+       ORDER BY COALESCE(last_checked_at, '1970-01-01') ASC
+       LIMIT 15`
+    )
+      .bind(cutoff6h, cutoff24h)
+      .all<DueUserDomainRow>();
+
+    for (const row of userDue.results ?? []) {
+      try {
+        const previous = await getLatestScanForDomain(env.DB, row.domain);
+        const current = await runDomainScan(row.domain, {
+          mode: "batch",
+          optOutChecker: (h, r) => isDomainOptedOut(env.OPT_OUT_KV, h, r),
+        });
+        checked += 1;
+
+        await persistScanResult(env.DB, current, "monitor");
+
+        const findings = previous ? detectRegressions(previous, current) : [];
+        let diffSummary = current.wafActive
+          ? "Edge WAF N/A observed (no false alert triggered)"
+          : findings.length > 0
+            ? `Regression alert: ${findings.map((f) => f.message).join(" | ")}`
+            : `Scheduled check: ${current.scores.combinedGrade} (${current.scores.combined}/100) — no regressions`;
+
+        if (findings.length > 0 && row.alert_webhook_encrypted && encKey) {
+          const destUrl = await decryptAlertDestination(row.alert_webhook_encrypted, encKey);
+          if (destUrl.startsWith("https://")) {
+            const payload =
+              row.alert_channel === "slack"
+                ? buildSlackAlertPayload(current, findings)
+                : {
+                    event: "checkoutlint.regression",
+                    domain: current.hostname,
+                    scannedAt: current.scannedAt,
+                    scores: current.scores,
+                    findings,
+                    reportUrl: `${BRAND.origin}/report/${encodeURIComponent(current.hostname)}`,
+                  };
+            const hookRes = await fetch(destUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "User-Agent": BRAND.botUserAgent },
+              body: JSON.stringify(payload),
+              signal: AbortSignal.timeout(5_000),
+            });
+            if (hookRes.ok) {
+              alertsSent += 1;
+            } else {
+              diffSummary += ` (webhook HTTP ${hookRes.status})`;
+            }
+          }
+        }
+
+        const checkedAt = new Date().toISOString();
+        await env.DB.prepare(
+          `UPDATE user_monitored_domains SET
+             last_combined_score = ?1,
+             last_track_a_score = ?2,
+             last_track_b_score = ?3,
+             last_grade = ?4,
+             last_waf_active = ?5,
+             last_apple_pay = ?6,
+             last_ucp = ?7,
+             last_diff_summary = ?8,
+             last_checked_at = ?9,
+             updated_at = ?9
+           WHERE id = ?10`
+        )
+          .bind(
+            current.scores.combined,
+            current.scores.trackA.score,
+            current.scores.trackB.score,
+            current.scores.combinedGrade,
+            current.wafActive ? 1 : 0,
+            current.signals.protocols.applePayDomainVerified ? 1 : 0,
+            current.signals.protocols.ucpVersion ? 1 : 0,
+            diffSummary,
+            checkedAt,
+            row.id
+          )
+          .run();
+      } catch (err) {
+        console.error(
+          JSON.stringify({
+            event: "user_monitor_check_error",
+            domain: row.domain,
+            error: err instanceof Error ? err.message : String(err),
+          })
+        );
+      }
+    }
+  } catch {
+    // Table may not exist yet before migration 0004 is applied
+  }
+
   return { checked, alertsSent };
 }

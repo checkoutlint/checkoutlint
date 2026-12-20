@@ -47,6 +47,7 @@ const EDGE_CACHEABLE_PREFIXES = [
   "/bot",
   "/privacy",
   "/terms",
+  "/support",
 ];
 
 function isEdgeCacheablePage(pathname: string, method: string): boolean {
@@ -113,7 +114,16 @@ export function middleware(req: NextRequest) {
   }
 
   const res = NextResponse.next();
-  if (isEdgeCacheablePage(pathname, req.method) && Array.from(searchParams.keys()).length === 0) {
+  if (
+    pathname === "/login" ||
+    pathname === "/app" ||
+    pathname.startsWith("/app/") ||
+    pathname.startsWith("/api/v1/auth") ||
+    pathname.startsWith("/api/v1/app")
+  ) {
+    res.headers.set("Cache-Control", "no-store, private");
+    res.headers.set("CDN-Cache-Control", "no-store");
+  } else if (isEdgeCacheablePage(pathname, req.method) && Array.from(searchParams.keys()).length === 0) {
     res.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=900");
     res.headers.set("CDN-Cache-Control", "public, max-age=300, stale-while-revalidate=900");
   }

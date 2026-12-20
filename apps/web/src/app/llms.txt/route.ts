@@ -20,7 +20,11 @@ ${BRAND.name} evaluates publicly reachable storefront endpoints in ~3-6 seconds 
 - [REST API, CLI & MCP Server Docs](${BRAND.origin}/api-docs): Programmatic readiness checks via HTTP API, \`npx ${BRAND.cliPackage}\`, and read-only MCP tool \`check_store_readiness\`.
 - [Embeddable SVG Readiness Badges](${BRAND.origin}/badges): Live vector readiness badges with Google-compliant \`rel="noopener nofollow"\` embed snippets.
 
+- [Pricing & Pro Monitor Workspace](${BRAND.origin}/pricing): Free forever public scanner plus automated daily/6-hour regression monitoring and encrypted Slack/JSON alerts ([Sign In](${BRAND.origin}/login)).
+
 ## Ethics, Privacy & Compliance
+
+- [Support & Contact Directory](${BRAND.origin}/support): Direct engineering, billing, privacy, abuse, and partnership contact channels for ${BRAND.legalEntity.name}.
 
 - [${BRAND.botName} Crawler Policy](${BRAND.origin}/bot): Official User-Agent, passive request budget, and \`robots.txt\` opt-out instructions.
 - [Self-Service Domain Opt-Out & Dispute Portal](${BRAND.origin}/opt-out): Free instant DNS TXT / \`/.well-known/\` domain exclusion (HTTP 410 Gone) and technical dispute submission.

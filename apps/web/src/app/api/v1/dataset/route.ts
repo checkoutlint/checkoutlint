@@ -1,5 +1,5 @@
 import { BRAND } from "@checkoutlint/shared";
-import { fetchLiveLeaderboardFromScanner } from "@/lib/cf-bridge";
+import { fetchLiveLeaderboardFromScanner, fetchLiveStatsFromScanner } from "@/lib/cf-bridge";
 import { CURATED_LEADERBOARD_ENTRIES } from "@/lib/curated-store";
 
 export const dynamic = "force-dynamic";
@@ -8,19 +8,39 @@ export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const format = (url.searchParams.get("format") ?? "json").toLowerCase();
 
-  const liveRows = await fetchLiveLeaderboardFromScanner();
+  const [liveRows, liveStats] = await Promise.all([
+    fetchLiveLeaderboardFromScanner(),
+    fetchLiveStatsFromScanner(),
+  ]);
   const entries = liveRows && liveRows.length >= 5 ? liveRows : CURATED_LEADERBOARD_ENTRIES;
   const evaluated = entries.filter((e) => !e.wafActive);
   const total = evaluated.length || 1;
-  const aggregates = {
-    curatedTotal: entries.length,
-    evaluatedCount: evaluated.length,
-    wafActiveCount: entries.filter((e) => e.wafActive).length,
-    applePayPct: Math.round((evaluated.filter((e) => e.hasApplePay).length / total) * 100),
-    aiSearchPct: Math.round((evaluated.filter((e) => e.allowsAiSearchBots).length / total) * 100),
-    ucpOrAcpPct: Math.round((evaluated.filter((e) => e.hasUcp || e.hasAcp).length / total) * 100),
-    llmsTxtPct: Math.round((evaluated.filter((e) => e.hasLlmsTxt).length / total) * 100),
-  };
+
+  // P0.5: Always compute unfiltered curatedTotal / evaluatedCount / wafActiveCount from global D1 stats
+  const aggregates = liveStats
+    ? {
+        curatedTotal: liveStats.curatedTotal,
+        evaluatedCount: liveStats.evaluatedCount,
+        wafActiveCount: liveStats.wafActiveCount,
+        wafActivePct: liveStats.wafActivePct,
+        avgCombined: liveStats.avgCombined,
+        avgTrackA: liveStats.avgTrackA,
+        avgTrackB: liveStats.avgTrackB,
+        applePayPct: liveStats.applePayPct,
+        aiSearchPct: liveStats.aiSearchPct,
+        ucpOrAcpPct: Math.min(100, liveStats.ucpPct + liveStats.acpPct),
+        llmsTxtPct: liveStats.llmsTxtPct,
+      }
+    : {
+        curatedTotal: entries.length,
+        evaluatedCount: evaluated.length,
+        wafActiveCount: entries.filter((e) => e.wafActive).length,
+        wafActivePct: Math.round((entries.filter((e) => e.wafActive).length / (entries.length || 1)) * 1000) / 10,
+        applePayPct: Math.round((evaluated.filter((e) => e.hasApplePay).length / total) * 100),
+        aiSearchPct: Math.round((evaluated.filter((e) => e.allowsAiSearchBots).length / total) * 100),
+        ucpOrAcpPct: Math.round((evaluated.filter((e) => e.hasUcp || e.hasAcp).length / total) * 100),
+        llmsTxtPct: Math.round((evaluated.filter((e) => e.hasLlmsTxt).length / total) * 100),
+      };
 
   if (format === "csv") {
     const headers = [

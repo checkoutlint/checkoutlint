@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { RUBRIC_V2026_4, formatGuardrailReason } from "@checkoutlint/shared";
 import {
   evaluateRobotsForAgent,
   parseRobotsTxt,
@@ -258,5 +259,51 @@ describe("End-to-End Dual-Track Rubric v2026.4 Calibration & Edge WAF Neutrality
     expect(result.signals.protocols.tdmRepValid).toBe(false);
     expect(result.signals.securityAlerts.some((a) => a.startsWith("PRIVATE_JWK_LEAK_IN_UCP"))).toBe(true);
     expect(result.scores.readinessTier).toBe("checkout_at_risk");
+  });
+
+  it("maintains strict RUBRIC_V2026_4 sum invariants (100/100) and failure-mode Apple Pay fixes", async () => {
+    const trackASum = RUBRIC_V2026_4.trackA.reduce((acc, c) => acc + c.maxPoints, 0);
+    const trackBSum = RUBRIC_V2026_4.trackB.reduce((acc, c) => acc + c.maxPoints, 0);
+    expect(trackASum).toBe(100);
+    expect(trackBSum).toBe(100);
+
+    const formattedGuardrail = formatGuardrailReason("TRACK_A_BELOW_50");
+    expect(formattedGuardrail).toBeTruthy();
+    expect(formattedGuardrail).not.toContain("TRACK_A_BELOW_50");
+    expect(formattedGuardrail?.toLowerCase()).toContain("below 50/100");
+
+    const makeMockForApplePayStatus = (status: number): typeof fetch => async (input) => {
+      const url = String(input);
+      if (url.startsWith("http://")) return new Response(null, { status: 301, headers: { Location: "https://ap.shop/" } });
+      if (url.endsWith("/robots.txt")) return new Response("User-agent: *\nAllow: /\n", { status: 200 });
+      if (url.endsWith("/.well-known/apple-developer-merchantid-domain-association")) {
+        if (status === 301) {
+          return new Response(null, { status: 301, headers: { Location: "https://www.ap.shop/.well-known/apple-developer-merchantid-domain-association" } });
+        }
+        return new Response("", { status });
+      }
+      if (url.includes("/.well-known/") || url.includes("/llms")) return new Response("", { status: 404 });
+      return new Response("<html><body><main>Storefront catalog ready for checkout.</main></body></html>", {
+        status: 200,
+        headers: { "content-type": "text/html", "strict-transport-security": "max-age=31536000" },
+      });
+    };
+
+    const res404 = await runDomainScan("ap.shop", { dnsResolver: PUBLIC_DNS, fetchImpl: makeMockForApplePayStatus(404) });
+    const res301 = await runDomainScan("ap.shop", { dnsResolver: PUBLIC_DNS, fetchImpl: makeMockForApplePayStatus(301) });
+    const res403 = await runDomainScan("ap.shop", { dnsResolver: PUBLIC_DNS, fetchImpl: makeMockForApplePayStatus(403) });
+
+    const fix404 = res404.checks.find((c) => c.id === "P1_APPLE_PAY_DOMAIN")?.remediation;
+    const fix301 = res301.checks.find((c) => c.id === "P1_APPLE_PAY_DOMAIN")?.remediation;
+    const fix403 = res403.checks.find((c) => c.id === "P1_APPLE_PAY_DOMAIN")?.remediation;
+
+    expect(fix404?.fixId).toBe("FIX_APPLE_PAY_UPLOAD_MISSING");
+    expect(fix301?.fixId).toBe("FIX_APPLE_PAY_REDIRECT_PARITY");
+    expect(fix403?.fixId).toBe("FIX_CF_WAF_APPLE_PAY");
+
+    // Verify per-platform snippets are genuinely distinct across tabs!
+    expect(fix404?.platformSnippets?.cloudflare?.code).not.toBe(fix404?.platformSnippets?.shopify?.code);
+    expect(fix404?.platformSnippets?.nginx?.code).not.toBe(fix404?.platformSnippets?.vercel?.code);
+    expect(fix403?.platformSnippets?.cloudflare?.code).not.toBe(fix403?.platformSnippets?.nginx?.code);
   });
 });

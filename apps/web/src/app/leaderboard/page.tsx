@@ -65,12 +65,13 @@ export default async function LeaderboardPage() {
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-4">
-          <p className="font-mono text-xs text-slate-400">Curated Domains Shown</p>
+          <p className="font-mono text-xs text-slate-400">Curated Index (Evaluated)</p>
           <p className="mt-1.5 font-mono text-2xl font-bold text-slate-100 tabular-nums">
-            {stats.curatedTotal}
+            {stats.evaluatedCount}{" "}
+            <span className="text-sm font-normal text-slate-500">/ {stats.curatedTotal}</span>
           </p>
           <p className="mt-1 text-[11px] text-slate-500">
-            {stats.evaluatedCount} evaluated · {stats.wafActiveCount} Edge WAF (N/A)
+            {stats.wafActiveCount} Edge WAF (N/A) excluded from table
           </p>
         </div>
         <div className="rounded-xl border border-slate-800 bg-[#0F172A] p-4">

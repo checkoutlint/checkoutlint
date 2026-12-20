@@ -157,7 +157,7 @@ export function evaluateApplePayCheck(
         details:
           "Apple Pay domain verification requires a direct HTTP 200 response with zero redirects on the exact checkout hostname. If checkout runs exclusively on the sibling host, this may be intentional; if checkout runs on the scanned host, Apple verification will reject redirects.",
         evidence,
-        remediation: buildFixRecommendation("FIX_CF_WAF_APPLE_PAY", hostname, 25 - score),
+        remediation: buildFixRecommendation("FIX_APPLE_PAY_REDIRECT_PARITY", hostname, 25 - score),
       },
     };
   }
@@ -166,18 +166,23 @@ export function evaluateApplePayCheck(
   let summary = `No Apple Pay domain association file observed at /.well-known/apple-developer-merchantid-domain-association (HTTP ${pStatus ?? "error"}).`;
   let details =
     "Apple Pay on the Web requires an extensionless association file served directly with HTTP 200 and zero 3xx redirects. Note: merchants processing payments exclusively on an external hosted checkout subdomain (e.g., checkout.stripe.com or checkout.shopify.com) may host verification on that subdomain instead.";
+  let fixTemplate: "FIX_APPLE_PAY_UPLOAD_MISSING" | "FIX_APPLE_PAY_REDIRECT_PARITY" | "FIX_CF_WAF_APPLE_PAY" =
+    "FIX_APPLE_PAY_UPLOAD_MISSING";
 
   if (pStatus && pStatus >= 300 && pStatus < 400) {
     summary = `HTTP ${pStatus} redirect observed on /.well-known/apple-developer-merchantid-domain-association.`;
     details =
       "Apple's verification crawler rejects HTTP 301/302/307/308 redirects on the domain association path. Serve the file directly with HTTP 200 on the checkout origin.";
+    fixTemplate = "FIX_APPLE_PAY_REDIRECT_PARITY";
   } else if (primaryEval?.format === "html_spa_fallback") {
     summary = "HTML response observed on Apple Pay domain association path (possible SPA catch-all).";
     details = primaryEval.detail;
-  } else if (primaryRes.telemetry.wafMitigated) {
+    fixTemplate = "FIX_APPLE_PAY_UPLOAD_MISSING";
+  } else if (primaryRes.telemetry.wafMitigated || pStatus === 403 || pStatus === 429 || pStatus === 503) {
     summary = "Edge WAF challenge observed on Apple Pay domain association path.";
     details =
       "Automated verification crawlers cannot solve interactive WAF challenges. Add a WAF Skip rule for /.well-known/apple-developer-merchantid-domain-association.";
+    fixTemplate = "FIX_CF_WAF_APPLE_PAY";
   }
 
   return {
@@ -195,7 +200,7 @@ export function evaluateApplePayCheck(
       summary,
       details,
       evidence,
-      remediation: buildFixRecommendation("FIX_CF_WAF_APPLE_PAY", hostname, 25),
+      remediation: buildFixRecommendation(fixTemplate, hostname, 25),
     },
   };
 }

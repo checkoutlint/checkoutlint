@@ -149,6 +149,11 @@ export function evaluatePillar3Checks(params: {
     }
   }
 
+  const searchAndLiveBots = crawlerMatrix.filter(
+    (entry) => entry.bucket === "ai_search_shopping" || entry.bucket === "ai_live_user"
+  );
+  const blockedSearchAndLiveCount = searchAndLiveBots.filter((e) => !e.rootAllowed).length;
+
   const crawlersCheck: CheckResult = {
     id: "P3_ROBOTS_AI_CRAWLERS",
     pillar: "pillar_3_ai_crawlers_licensing",
@@ -160,9 +165,9 @@ export function evaluatePillar3Checks(params: {
     maxScore: 22,
     summary: !robotsParseable
       ? `robots.txt returned HTTP ${robotsStatus ?? "error"}; crawler directives could not be verified.`
-      : blockedSearchBots.length === 0
-        ? "All 6 primary AI Search & Shopping crawlers are permitted (training opt-outs carry 0 penalty)."
-        : `robots.txt disallows ${blockedSearchBots.length} AI Search crawler(s): ${blockedSearchBots.join(", ")}.`,
+      : blockedSearchAndLiveCount === 0
+        ? `All ${searchAndLiveBots.length} primary AI Search & Live Shopping crawlers are permitted (training opt-outs carry 0 penalty).`
+        : `robots.txt disallows ${blockedSearchBots.length} scored AI Search crawler${blockedSearchBots.length === 1 ? "" : "s"}: ${blockedSearchBots.join(", ")}.`,
     details:
       "Evaluated strictly via RFC 9309 longest-path matching. Blocking model training crawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, Meta-ExternalAgent) incurs zero penalty.",
     evidence: [
