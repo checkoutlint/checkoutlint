@@ -107,19 +107,21 @@ if (url.pathname === APPLE_PAY_PATH) {
     }
 
     case "FIX_APPLE_PAY_REDIRECT_PARITY": {
+      const apexHost = host.replace(/^www\./i, "");
+      const wwwHost = `www.${apexHost}`;
       const cfSnippet = `# Cloudflare Dashboard -> Rules -> Redirect Rules -> Dynamic Redirect
 # Exclude /.well-known/ from global apex <-> www 301 redirect rules:
-(http.host eq "${host}" and not starts_with(http.request.uri.path, "/.well-known/"))
+(http.host eq "${apexHost}" and not starts_with(http.request.uri.path, "/.well-known/"))
 
 # Then verify BOTH apex and www return HTTP 200 directly with 0 redirects:
-curl -sI --max-redirs 0 https://${host}/.well-known/apple-developer-merchantid-domain-association
-curl -sI --max-redirs 0 https://www.${host}/.well-known/apple-developer-merchantid-domain-association`;
+curl -sI --max-redirs 0 https://${apexHost}/.well-known/apple-developer-merchantid-domain-association
+curl -sI --max-redirs 0 https://${wwwHost}/.well-known/apple-developer-merchantid-domain-association`;
 
       const nginxSnippet = `# Serve /.well-known/apple-developer-merchantid-domain-association with HTTP 200
 # on BOTH the apex and www server blocks before any 301 canonical redirect:
 server {
     listen 443 ssl http2;
-    server_name ${host};
+    server_name ${apexHost};
 
     location = /.well-known/apple-developer-merchantid-domain-association {
         root /var/www/html;
@@ -128,7 +130,7 @@ server {
     }
 
     location / {
-        return 301 https://www.${host}$request_uri;
+        return 301 https://${wwwHost}$request_uri;
     }
 }`;
 
