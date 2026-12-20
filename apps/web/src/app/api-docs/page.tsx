@@ -178,22 +178,22 @@ jobs:
     "hostname": "spanx.com",
     "wafActive": false,
     "scores": {
-      "combined": 67,
-      "combinedGrade": "C+",
-      "readinessTier": "checkout_ready",
-      "readinessLabel": "Checkout Ready",
+      "combined": 85,
+      "combinedGrade": "A-",
+      "readinessTier": "agentic_ready",
+      "readinessLabel": "Agentic Ready",
       "weights": { "trackA": 0.65, "trackB": 0.35 },
       "trackA": { "score": 94, "maxScore": 100, "grade": "A" },
-      "trackB": { "score": 18, "maxScore": 100, "grade": "F" },
+      "trackB": { "score": 68, "maxScore": 100, "grade": "C+" },
       "guardrailTriggered": null
     },
     "signals": {
       "detectedPlatform": "shopify",
       "protocols": {
         "applePayDomainVerified": true,
-        "ucpVersion": null,
+        "ucpVersion": "2026-08-25",
         "acpVersion": null,
-        "llmsTxtValid": false
+        "llmsTxtValid": true
       }
     },
     "checks": [

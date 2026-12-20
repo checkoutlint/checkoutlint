@@ -1,4 +1,4 @@
-import type { FixRecommendation } from "@checkoutlint/shared";
+import type { FixRecommendation, ScanResult } from "@checkoutlint/shared";
 
 /**
  * Production Copy-Paste Fix Templates (Protocol Spec 02 §5 + P0.3 Distinct Per-Platform Snippets).
@@ -655,4 +655,104 @@ export function GET() {
       };
     }
   }
+}
+
+const KNOWN_FIX_TEMPLATE_IDS = new Set<string>([
+  "FIX_APPLE_PAY_UPLOAD_MISSING",
+  "FIX_APPLE_PAY_REDIRECT_PARITY",
+  "FIX_CF_WAF_APPLE_PAY",
+  "FIX_NGINX_VERCEL_APPLE_PAY_HEADERS",
+  "FIX_GOOGLE_UCP_MANIFEST",
+  "FIX_STRIPE_OPENAI_ACP_MANIFEST",
+  "FIX_ROBOTS_AI_SEARCH_VS_TRAINING",
+  "FIX_W3C_TDMREP",
+  "FIX_LLMS_TXT",
+  "FIX_COMMERCE_JSON_LD",
+]);
+
+/**
+ * Hydrates cached D1/KV ScanResult snapshots generated prior to Rubric v2026.4 fix-schema
+ * upgrades so EVERY report (API JSON + UI) consistently exposes:
+ * - explicit `track` on every FixRecommendation (preventing bare "+24 pts" badges)
+ * - distinct per-platform `platformSnippets` on every FixRecommendation
+ * - failure-mode-accurate Apple Pay fixes (404/SPA -> Upload Missing; 3xx/sibling -> Redirect Parity)
+ * - dynamic AI Search & Live Shopping crawler count matching `crawlerMatrix`
+ */
+export function hydrateLegacyScanResult(scan: ScanResult): ScanResult {
+  const applePayCheck = scan.checks.find((c) => c.id === "P1_APPLE_PAY_DOMAIN");
+  let preferredApplePayFixId: FixTemplateId | null = null;
+  if (applePayCheck && applePayCheck.status !== "pass") {
+    const primaryEvidence = applePayCheck.evidence[0]?.value ?? "";
+    const allEvidence = applePayCheck.evidence.map((e) => e.value).join(" ");
+    if (/HTTP 30[1278]|->/i.test(primaryEvidence) || applePayCheck.status === "warn") {
+      preferredApplePayFixId = "FIX_APPLE_PAY_REDIRECT_PARITY";
+    } else if (
+      /HTTP 404/i.test(primaryEvidence) ||
+      /SPA|HTML/i.test(applePayCheck.details) ||
+      /HTTP 404/i.test(allEvidence)
+    ) {
+      preferredApplePayFixId = "FIX_APPLE_PAY_UPLOAD_MISSING";
+    } else if (/HTTP (403|429|503)/i.test(primaryEvidence)) {
+      preferredApplePayFixId = "FIX_CF_WAF_APPLE_PAY";
+    }
+  }
+
+  const hydrateFix = (fix: FixRecommendation): FixRecommendation => {
+    let targetId = fix.fixId;
+    if (targetId === "FIX_CF_WAF_APPLE_PAY" && preferredApplePayFixId) {
+      targetId = preferredApplePayFixId;
+    }
+
+    const needsUpgrade =
+      targetId !== fix.fixId ||
+      !fix.track ||
+      !fix.platformSnippets ||
+      Object.keys(fix.platformSnippets).length === 0;
+
+    if (needsUpgrade && KNOWN_FIX_TEMPLATE_IDS.has(targetId)) {
+      return buildFixRecommendation(
+        targetId as FixTemplateId,
+        scan.hostname,
+        fix.pointsRecoverable
+      );
+    }
+    return fix;
+  };
+
+  const searchBotsCount = scan.crawlerMatrix.filter(
+    (c) => c.bucket === "ai_search_shopping" || c.bucket === "ai_live_user"
+  ).length;
+
+  let mutated = false;
+  const hydratedChecks = scan.checks.map((check) => {
+    let summary = check.summary;
+    if (check.id === "P3_ROBOTS_AI_CRAWLERS" && searchBotsCount > 0) {
+      const updatedSummary = summary.replace(
+        /All \d+ primary AI Search/,
+        `All ${searchBotsCount} primary AI Search`
+      );
+      if (updatedSummary !== summary) {
+        summary = updatedSummary;
+        mutated = true;
+      }
+    }
+    const remediation = check.remediation ? hydrateFix(check.remediation) : undefined;
+    if (remediation !== check.remediation) mutated = true;
+    return summary !== check.summary || remediation !== check.remediation
+      ? { ...check, summary, remediation }
+      : check;
+  });
+
+  const hydratedTopFixes = scan.topFixes.map((fix) => {
+    const next = hydrateFix(fix);
+    if (next !== fix) mutated = true;
+    return next;
+  });
+
+  if (!mutated) return scan;
+  return {
+    ...scan,
+    checks: hydratedChecks,
+    topFixes: hydratedTopFixes,
+  };
 }

@@ -39,6 +39,7 @@ export * from "./parsers/robots-rfc9309.js";
 export * from "./parsers/html-extract.js";
 export * from "./parsers/csp-parser.js";
 export * from "./scoring/rubric-2026-4.js";
+export * from "./scoring/fix-registry.js";
 
 export interface ScanOptions {
   mode?: "on_demand" | "batch";

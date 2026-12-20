@@ -61,7 +61,7 @@ export default async function HomePage() {
       {/* 3-Pillar Architecture Strip (Plain-text protocol names + Lucide icons — ZERO third-party logos!) */}
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+          <div className="flex flex-col rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
             <div className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
                 <CreditCard className="h-5 w-5" />
@@ -79,14 +79,14 @@ export default async function HomePage() {
             </p>
             <Link
               href="/protocols/apple-pay"
-              className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-cyan-400 hover:text-cyan-300"
+              className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-medium text-cyan-400 hover:text-cyan-300"
             >
               <span>Apple Pay &amp; Checkout Specs</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+          <div className="flex flex-col rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
             <div className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
                 <Bot className="h-5 w-5" />
@@ -103,14 +103,14 @@ export default async function HomePage() {
             </p>
             <Link
               href="/protocols/ucp"
-              className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300"
+              className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-medium text-emerald-400 hover:text-emerald-300"
             >
               <span>UCP, ACP &amp; A2A Specifications</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+          <div className="flex flex-col rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
             <div className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-400">
                 <Scale className="h-5 w-5" />
@@ -128,7 +128,7 @@ export default async function HomePage() {
             </p>
             <Link
               href="/protocols/rsl"
-              className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-indigo-300 hover:text-indigo-200"
+              className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-medium text-indigo-300 hover:text-indigo-200"
             >
               <span>Crawler &amp; Licensing Matrix</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -263,14 +263,14 @@ export default async function HomePage() {
             <div className="flex flex-wrap gap-2">
               <Link
                 href="/login?mode=register"
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 sm:min-w-[232px]"
               >
                 <span>Open Free Monitor Workspace</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
               <Link
                 href="/pricing"
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/50 hover:text-cyan-300"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/50 hover:text-cyan-300 sm:min-w-[232px]"
               >
                 <span>Compare All Plans</span>
               </Link>

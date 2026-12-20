@@ -166,6 +166,19 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
       applePayCheckRaw.evidence.some((e) => /HTTP 404|SPA|HTML/i.test(e.value))
   );
 
+  const TRACK_BY_FIX_ID: Record<string, "track_a_checkout_hygiene" | "track_b_agentic_readiness"> = {
+    FIX_APPLE_PAY_UPLOAD_MISSING: "track_a_checkout_hygiene",
+    FIX_APPLE_PAY_REDIRECT_PARITY: "track_a_checkout_hygiene",
+    FIX_CF_WAF_APPLE_PAY: "track_a_checkout_hygiene",
+    FIX_NGINX_VERCEL_APPLE_PAY_HEADERS: "track_a_checkout_hygiene",
+    FIX_COMMERCE_JSON_LD: "track_a_checkout_hygiene",
+    FIX_GOOGLE_UCP_MANIFEST: "track_b_agentic_readiness",
+    FIX_STRIPE_OPENAI_ACP_MANIFEST: "track_b_agentic_readiness",
+    FIX_ROBOTS_AI_SEARCH_VS_TRAINING: "track_b_agentic_readiness",
+    FIX_W3C_TDMREP: "track_b_agentic_readiness",
+    FIX_LLMS_TXT: "track_b_agentic_readiness",
+  };
+
   const normalizeFix = (fix: FixRecommendation): FixRecommendation => {
     if (isApplePay404OrMissing && fix.fixId === "FIX_CF_WAF_APPLE_PAY") {
       return {
@@ -177,6 +190,9 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
           "Publishes the extensionless Apple Pay domain association file with HTTP 200 OK so Safari and WebKit browsers can render Apple Pay express checkout on your origin.",
         platforms: ["shopify", "vercel", "nginx", "cloudflare", "generic"],
       };
+    }
+    if (!fix.track && TRACK_BY_FIX_ID[fix.fixId]) {
+      return { ...fix, track: TRACK_BY_FIX_ID[fix.fixId] };
     }
     return fix;
   };

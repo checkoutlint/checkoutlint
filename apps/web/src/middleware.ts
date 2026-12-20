@@ -71,6 +71,13 @@ export function middleware(req: NextRequest) {
 
   const { pathname, searchParams } = req.nextUrl;
 
+  if (pathname === "/contact" || pathname === "/contact/") {
+    const target = new URL("/support", req.url);
+    const redirectRes = NextResponse.redirect(target, 301);
+    redirectRes.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+    return redirectRes;
+  }
+
   if (pathname.startsWith("/report/")) {
     const rawSegment = decodeURIComponent(pathname.slice("/report/".length)).replace(/\/+$/, "");
     const canonical = normalizeRouteDomain(rawSegment);

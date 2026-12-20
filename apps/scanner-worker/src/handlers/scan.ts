@@ -1,4 +1,4 @@
-import { normalizeTarget, runDomainScan } from "@checkoutlint/scanner-core";
+import { hydrateLegacyScanResult, normalizeTarget, runDomainScan } from "@checkoutlint/scanner-core";
 import type { ScanProgressEvent, ScanResult } from "@checkoutlint/shared";
 import { getLatestScanForDomain, persistScanResult } from "../db/repository.js";
 import { isDomainOptedOut } from "../security/opt-out-guard.js";
@@ -50,7 +50,7 @@ export async function handleGetReport(
   const cached = await env.SCAN_CACHE.get<ScanResult>(cacheKey(target.canonicalHost), "json");
   if (cached && !cached.wafActive) {
     return Response.json(
-      { cached: true, result: cached },
+      { cached: true, result: hydrateLegacyScanResult(cached) },
       {
         status: 200,
         headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" },
@@ -61,7 +61,7 @@ export async function handleGetReport(
   const fromDb = await getLatestScanForDomain(env.DB, target.canonicalHost);
   if (fromDb && !fromDb.wafActive) {
     return Response.json(
-      { cached: true, result: fromDb },
+      { cached: true, result: hydrateLegacyScanResult(fromDb) },
       {
         status: 200,
         headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" },
@@ -71,7 +71,7 @@ export async function handleGetReport(
 
   if (cached) {
     return Response.json(
-      { cached: true, result: cached },
+      { cached: true, result: hydrateLegacyScanResult(cached) },
       {
         status: 200,
         headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" },
@@ -87,7 +87,7 @@ export async function handleGetReport(
   }
 
   return Response.json(
-    { cached: true, result: fromDb },
+    { cached: true, result: hydrateLegacyScanResult(fromDb) },
     {
       status: 200,
       headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" },
@@ -193,9 +193,10 @@ export async function handleScanRequest(
   if (!forceRescan) {
     const cached = await env.SCAN_CACHE.get<ScanResult>(cacheKey(target.canonicalHost), "json");
     if (cached) {
+      const hydrated = hydrateLegacyScanResult(cached);
       if (wantsStream) {
         const encoder = new TextEncoder();
-        const payload = `event: complete\ndata: ${JSON.stringify({ cached: true, result: cached })}\n\n`;
+        const payload = `event: complete\ndata: ${JSON.stringify({ cached: true, result: hydrated })}\n\n`;
         return new Response(encoder.encode(payload), {
           status: 200,
           headers: {
@@ -205,7 +206,7 @@ export async function handleScanRequest(
           },
         });
       }
-      return Response.json({ cached: true, result: cached }, { status: 200 });
+      return Response.json({ cached: true, result: hydrated }, { status: 200 });
     }
   } else {
     // Enforce 10-minute per-domain rescan lock to prevent target amplification

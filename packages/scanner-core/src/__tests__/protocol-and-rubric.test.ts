@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { RUBRIC_V2026_4, formatGuardrailReason } from "@checkoutlint/shared";
 import {
   evaluateRobotsForAgent,
+  hydrateLegacyScanResult,
   parseRobotsTxt,
   runDomainScan,
   type DnsResolver,
@@ -305,5 +306,44 @@ describe("End-to-End Dual-Track Rubric v2026.4 Calibration & Edge WAF Neutrality
     expect(fix404?.platformSnippets?.cloudflare?.code).not.toBe(fix404?.platformSnippets?.shopify?.code);
     expect(fix404?.platformSnippets?.nginx?.code).not.toBe(fix404?.platformSnippets?.vercel?.code);
     expect(fix403?.platformSnippets?.cloudflare?.code).not.toBe(fix403?.platformSnippets?.nginx?.code);
+
+    // Verify legacy 2026-12-19 cached report hydrates track + platformSnippets + Apple Pay 404 + bot count
+    const legacyScan = structuredClone(res404);
+    const apCheck = legacyScan.checks.find((c) => c.id === "P1_APPLE_PAY_DOMAIN");
+    if (apCheck?.remediation) {
+      apCheck.remediation = {
+        fixId: "FIX_CF_WAF_APPLE_PAY",
+        title: "Bypass Edge WAF & Redirects for Apple Pay Domain Association",
+        impactSummary: "Old text",
+        pointsRecoverable: 25,
+        estimatedMinutes: 5,
+        platforms: ["cloudflare", "generic"],
+        codeLanguage: "text",
+        codeSnippet: "old snippet",
+        docUrl: "https://checkoutlint.dev/fixes/apple-pay-domain-verification-failed",
+      };
+    }
+    const ucpCheck = legacyScan.checks.find((c) => c.id === "P2_GOOGLE_UCP");
+    if (ucpCheck?.remediation) {
+      delete ucpCheck.remediation.track;
+      delete ucpCheck.remediation.platformSnippets;
+    }
+    const p3Check = legacyScan.checks.find((c) => c.id === "P3_ROBOTS_AI_CRAWLERS");
+    if (p3Check) {
+      p3Check.summary = "All 6 primary AI Search & Live Shopping crawlers are permitted.";
+    }
+    legacyScan.topFixes = legacyScan.checks.filter((c) => c.remediation).map((c) => c.remediation!);
+
+    const hydrated = hydrateLegacyScanResult(legacyScan);
+    const hydratedAp = hydrated.checks.find((c) => c.id === "P1_APPLE_PAY_DOMAIN")?.remediation;
+    expect(hydratedAp?.fixId).toBe("FIX_APPLE_PAY_UPLOAD_MISSING");
+    expect(hydratedAp?.track).toBe("track_a_checkout_hygiene");
+    expect(hydratedAp?.platformSnippets?.shopify?.code).toBeTruthy();
+    const hydratedUcp = hydrated.topFixes.find((f) => f.fixId === "FIX_GOOGLE_UCP_MANIFEST");
+    expect(hydratedUcp?.track).toBe("track_b_agentic_readiness");
+    expect(hydratedUcp?.platformSnippets?.vercel?.code).toBeTruthy();
+    expect(hydrated.checks.find((c) => c.id === "P3_ROBOTS_AI_CRAWLERS")?.summary).toContain(
+      "All 7 primary AI Search"
+    );
   });
 });
