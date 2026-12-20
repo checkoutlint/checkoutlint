@@ -5,13 +5,17 @@ import Link from "next/link";
 import { BRAND } from "@checkoutlint/shared";
 import { Menu, Terminal, User, X } from "lucide-react";
 
-const NAV_LINKS = [
+const DESKTOP_NAV_LINKS = [
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/compare", label: "Compare" },
   { href: "/protocols", label: "Protocols" },
   { href: "/fixes", label: "Fixes" },
   { href: "/methodology", label: "Methodology" },
   { href: "/api-docs", label: "API / CLI" },
+];
+
+const MOBILE_DRAWER_LINKS = [
+  ...DESKTOP_NAV_LINKS,
   { href: "/pricing", label: "Pricing" },
 ];
 
@@ -55,7 +59,7 @@ export function Navbar() {
         </div>
 
         <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Primary navigation">
-          {NAV_LINKS.map((item) => (
+          {DESKTOP_NAV_LINKS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
@@ -67,20 +71,20 @@ export function Navbar() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          {/* Single always-visible Pricing link across desktop & mobile (0 hidden desktop anchors) */}
+          <Link
+            href="/pricing"
+            className="inline-flex shrink-0 whitespace-nowrap rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20 lg:border-transparent lg:bg-transparent lg:px-2.5 lg:text-sm lg:font-medium lg:text-slate-300 lg:hover:bg-slate-800/70 lg:hover:text-slate-50"
+          >
+            Pricing
+          </Link>
+
           <Link
             href="/api-docs"
             className="hidden items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 font-mono text-xs text-slate-300 transition hover:border-slate-700 hover:text-white xl:inline-flex"
           >
             <Terminal className="h-3.5 w-3.5 text-cyan-400" />
             <span>npx {BRAND.cliPackage}</span>
-          </Link>
-
-          {/* Mobile quick access CTA to Pricing */}
-          <Link
-            href="/pricing"
-            className="inline-flex shrink-0 whitespace-nowrap rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/20 lg:hidden"
-          >
-            Pricing
           </Link>
 
           {/* Desktop Sign In / Monitor CTA */}
@@ -96,7 +100,7 @@ export function Navbar() {
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-800 bg-slate-900 text-slate-300 transition hover:border-slate-700 hover:text-white lg:hidden"
           >
@@ -112,7 +116,7 @@ export function Navbar() {
           aria-label="Mobile navigation drawer"
         >
           <div className="flex flex-col gap-1">
-            {NAV_LINKS.map((item) => (
+            {MOBILE_DRAWER_LINKS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

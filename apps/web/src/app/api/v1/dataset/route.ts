@@ -92,7 +92,8 @@ export async function GET(request: Request): Promise<Response> {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="checkoutlint-state-of-agentic-commerce-v${BRAND.rubricVersion}.csv"`,
-        "Cache-Control": "public, max-age=3600",
+        "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300",
+        "CDN-Cache-Control": "public, max-age=120",
       },
     });
   }
@@ -110,7 +111,8 @@ export async function GET(request: Request): Promise<Response> {
     {
       status: 200,
       headers: {
-        "Cache-Control": "public, max-age=3600",
+        "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300",
+        "CDN-Cache-Control": "public, max-age=120",
       },
     }
   );

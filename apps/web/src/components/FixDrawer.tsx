@@ -28,6 +28,37 @@ function resolvePlatformSnippet(
   }
 
   const host = hostname || "yourdomain.com";
+  if (fix.fixId === "FIX_APPLE_PAY_UPLOAD_MISSING") {
+    if (platform === "shopify") {
+      return {
+        language: "text",
+        code: `# Shopify Hosted Storefront (${host}):\n# 1. Open Shopify Admin -> Settings -> Payments -> Shopify Payments -> Manage -> Wallets.\n# 2. Enable Apple Pay (Shopify automatically serves /.well-known/apple-developer-merchantid-domain-association).\n# 3. For Hydrogen/headless storefronts, place the extensionless file in public/.well-known/ with HTTP 200.`,
+      };
+    }
+    if (platform === "vercel") {
+      return {
+        language: "json",
+        code: `// Save extensionless file to public/.well-known/apple-developer-merchantid-domain-association\n// vercel.json:\n{\n  "headers": [{\n    "source": "/.well-known/apple-developer-merchantid-domain-association",\n    "headers": [{ "key": "Content-Type", "value": "text/plain; charset=utf-8" }]\n  }]\n}`,
+      };
+    }
+    if (platform === "nginx") {
+      return {
+        language: "nginx",
+        code: `location = /.well-known/apple-developer-merchantid-domain-association {\n    root /var/www/html;\n    default_type text/plain;\n    add_header Cache-Control "public, max-age=3600" always;\n    try_files $uri =404;\n}`,
+      };
+    }
+    if (platform === "cloudflare") {
+      return {
+        language: "text",
+        code: `// Cloudflare Worker / Pages: serve /.well-known/apple-developer-merchantid-domain-association\nif (url.pathname === "/.well-known/apple-developer-merchantid-domain-association") {\n  return new Response(APPLE_PAY_ASSOCIATION_HEX, {\n    status: 200,\n    headers: { "Content-Type": "text/plain; charset=utf-8" }\n  });\n}`,
+      };
+    }
+    return {
+      language: "text",
+      code: `# 1. Download your Apple Pay domain association file from Stripe Dashboard or Apple Developer Portal.\n# 2. Host the exact EXTENSIONLESS file at:\n#    https://${host}/.well-known/apple-developer-merchantid-domain-association\n# 3. Verify direct HTTP 200 with zero redirects:\ncurl -i --max-redirs 0 https://${host}/.well-known/apple-developer-merchantid-domain-association`,
+    };
+  }
+
   if (fix.fixId === "FIX_CF_WAF_APPLE_PAY") {
     if (platform === "shopify") {
       return {

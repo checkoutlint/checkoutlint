@@ -158,6 +158,44 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
   );
   const trainingBots = scan.crawlerMatrix.filter((c) => c.bucket === "ai_training_opt_out");
 
+  // Defensive normalization for cached D1 snapshots generated prior to rubric copy & Apple Pay 404 fix split
+  const applePayCheckRaw = scan.checks.find((c) => c.id === "P1_APPLE_PAY_DOMAIN");
+  const isApplePay404OrMissing = Boolean(
+    applePayCheckRaw &&
+      applePayCheckRaw.status === "fail" &&
+      applePayCheckRaw.evidence.some((e) => /HTTP 404|SPA|HTML/i.test(e.value))
+  );
+
+  const normalizeFix = (fix: FixRecommendation): FixRecommendation => {
+    if (isApplePay404OrMissing && fix.fixId === "FIX_CF_WAF_APPLE_PAY") {
+      return {
+        ...fix,
+        fixId: "FIX_APPLE_PAY_UPLOAD_MISSING",
+        track: "track_a_checkout_hygiene",
+        title: "Upload Missing Apple Pay Domain Verification File (/.well-known)",
+        impactSummary:
+          "Publishes the extensionless Apple Pay domain association file with HTTP 200 OK so Safari and WebKit browsers can render Apple Pay express checkout on your origin.",
+        platforms: ["shopify", "vercel", "nginx", "cloudflare", "generic"],
+      };
+    }
+    return fix;
+  };
+
+  const normalizeCheck = (check: CheckResult): CheckResult => {
+    let summary = check.summary;
+    if (check.id === "P3_ROBOTS_AI_CRAWLERS" && searchBots.length > 0) {
+      summary = summary.replace(/All \d+ primary AI Search/, `All ${searchBots.length} primary AI Search`);
+    }
+    const remediation = check.remediation ? normalizeFix(check.remediation) : undefined;
+    return { ...check, summary, remediation };
+  };
+
+  const normalizedChecks = scan.checks.map(normalizeCheck);
+  const normalizedTopFixes = scan.topFixes.map(normalizeFix);
+  const trackAChecksNorm = normalizedChecks.filter((c) => c.pillar === "pillar_1_live_checkout");
+  const pillar2ChecksNorm = normalizedChecks.filter((c) => c.pillar === "pillar_2_agentic_protocols");
+  const pillar3ChecksNorm = normalizedChecks.filter((c) => c.pillar === "pillar_3_ai_crawlers_licensing");
+
   const combinedPalette = getGradePalette(scan.scores.combinedGrade);
   const badgePreviewSrc = `/api/badge/${encodeURIComponent(scan.hostname)}.svg?track=${badgeTrack}&theme=${badgeTheme}`;
   const badgeHtmlSnippet = `<a href="${BRAND.origin}/report/${encodeURIComponent(scan.hostname)}" rel="noopener nofollow" target="_blank" title="View public checkout and agentic protocol telemetry for ${scan.hostname} on ${BRAND.name}">\n  <img src="${BRAND.origin}/api/badge/${encodeURIComponent(scan.hostname)}.svg?track=${badgeTrack}&theme=${badgeTheme}" alt="${scan.hostname} ${BRAND.name} Public Readiness Grade" width="240" height="28" loading="lazy" />\n</a>`;
@@ -536,7 +574,7 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
           </div>
 
           <div className="mt-4 divide-y divide-slate-800/80">
-            {scan.topFixes.slice(0, 4).map((fix) => (
+            {normalizedTopFixes.slice(0, 4).map((fix) => (
               <div
                 key={fix.fixId}
                 className="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center"
@@ -633,8 +671,8 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
         {/* TAB 1: Checkout & Wallets */}
         {activeTab === "checkout" && (
           <div className="mt-5 space-y-3">
-            {trackAChecks.length > 0 ? (
-              trackAChecks.map(renderCheckCard)
+            {trackAChecksNorm.length > 0 ? (
+              trackAChecksNorm.map(renderCheckCard)
             ) : (
               <p className="rounded-xl border border-slate-800 bg-[#0F172A] p-5 text-sm text-slate-400">
                 Track A probes were halted early due to Edge WAF neutrality policy.
@@ -646,7 +684,7 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
         {/* TAB 2: Agentic Commerce Protocols + Honest Scope Boundary Card */}
         {activeTab === "agentic" && (
           <div className="mt-5 space-y-4">
-            <div className="space-y-3">{pillar2Checks.map(renderCheckCard)}</div>
+            <div className="space-y-3">{pillar2ChecksNorm.map(renderCheckCard)}</div>
 
             {/* Honest Scope Boundary Box for Visa TAP & Mastercard Agent Pay */}
             <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-5">
@@ -763,7 +801,7 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
               </div>
             )}
 
-            <div className="space-y-3">{pillar3Checks.map(renderCheckCard)}</div>
+            <div className="space-y-3">{pillar3ChecksNorm.map(renderCheckCard)}</div>
           </div>
         )}
 
