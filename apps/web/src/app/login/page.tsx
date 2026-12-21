@@ -18,6 +18,7 @@ function LoginFormInner() {
     ? "register"
     : "login";
   const requestedPlan = searchParams.get("plan") ?? "";
+  const requestedInterval = searchParams.get("interval") === "annual" ? "annual" : "monthly";
 
   const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [email, setEmail] = useState("");
@@ -42,7 +43,11 @@ function LoginFormInner() {
         setLoading(false);
         return;
       }
-      router.push("/app");
+      const nextPath =
+        requestedPlan === "pro" || requestedPlan === "agency"
+          ? `/app?plan=${encodeURIComponent(requestedPlan)}&interval=${encodeURIComponent(requestedInterval)}`
+          : "/app";
+      router.push(nextPath);
       router.refresh();
     } catch {
       setError("Network error while contacting authentication service.");

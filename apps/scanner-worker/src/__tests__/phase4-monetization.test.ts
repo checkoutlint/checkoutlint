@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ScanResult } from "@checkoutlint/shared";
+import { PADDLE_BILLING, type ScanResult } from "@checkoutlint/shared";
 import { buildSlackAlertPayload, detectRegressions } from "../handlers/monitor-cron.js";
-import { verifyPaddleSignature } from "../handlers/paddle-webhook.js";
+import { resolvePlanTierFromPaddleEvent, verifyPaddleSignature } from "../handlers/paddle-webhook.js";
 import { decryptAlertDestination, encryptAlertDestination } from "../security/aes-gcm.js";
 import {
   buildSessionSetCookieHeader,
@@ -157,6 +157,28 @@ describe("Phase 4 Monetization & Regression Watchdog", () => {
 
     const expired = await verifyPaddleSignature(rawBody, `ts=${now};h1=${h1}`, secret, now + 999);
     expect(expired.valid).toBe(false);
+
+    // Verify all 4 live Paddle Price IDs map deterministically to plan tiers
+    expect(
+      resolvePlanTierFromPaddleEvent({
+        items: [{ price: { id: PADDLE_BILLING.products.pro_monitor.monthlyPriceId } }],
+      })
+    ).toBe("pro_monitor");
+    expect(
+      resolvePlanTierFromPaddleEvent({
+        items: [{ price: { id: PADDLE_BILLING.products.pro_monitor.annualPriceId } }],
+      })
+    ).toBe("pro_monitor");
+    expect(
+      resolvePlanTierFromPaddleEvent({
+        items: [{ price: { id: PADDLE_BILLING.products.agency.monthlyPriceId } }],
+      })
+    ).toBe("agency");
+    expect(
+      resolvePlanTierFromPaddleEvent({
+        items: [{ price: { id: PADDLE_BILLING.products.agency.annualPriceId } }],
+      })
+    ).toBe("agency");
   });
 
   it("detects Apple Pay, UCP, and score regressions while ignoring Edge WAF N/A", () => {

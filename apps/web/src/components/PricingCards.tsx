@@ -214,7 +214,11 @@ export function PricingCards() {
 
               <div className="mt-6 pt-4">
                 <Link
-                  href={tier.ctaHref}
+                  href={
+                    tier.id === "pro" || tier.id === "agency"
+                      ? `${tier.ctaHref}&interval=${billing}`
+                      : tier.ctaHref
+                  }
                   className={`block w-full rounded-xl px-4 py-2.5 text-center text-xs font-semibold transition ${
                     tier.highlight
                       ? "bg-cyan-500 text-slate-950 hover:bg-cyan-400"

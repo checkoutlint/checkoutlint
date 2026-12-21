@@ -6,7 +6,7 @@ import { BRAND } from "@checkoutlint/shared";
 import { CheckCircle2, Loader2, Send } from "lucide-react";
 
 export function InterestForm() {
-  const [planTier, setPlanTier] = useState<"pro_monitor" | "agency" | "enterprise">("pro_monitor");
+  const [planTier, setPlanTier] = useState<"enterprise" | "agency">("enterprise");
   const [workEmail, setWorkEmail] = useState("");
   const [primaryDomain, setPrimaryDomain] = useState("");
   const [notes, setNotes] = useState("");
@@ -49,14 +49,15 @@ export function InterestForm() {
       className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6 sm:p-8"
     >
       <h2 className="text-lg font-semibold text-slate-100">
-        Request Pro Monitoring, Agency Access, or Enterprise Dataset Sample
+        Request Enterprise Telemetry Sample or Custom Agency Volume
       </h2>
       <p className="mt-1.5 text-xs text-slate-400">
-        Need Pro or Agency monitoring right away?{" "}
+        Self-serve <strong>Pro Monitor ($29/mo)</strong> and <strong>Agency ($99/mo)</strong> plans
+        are available directly inside your{" "}
         <Link href="/login?mode=register" className="text-cyan-400 underline">
-          Create a free Monitor Workspace now
+          Monitor Workspace
         </Link>
-        , or leave your work email below for Enterprise telemetry samples and priority onboarding.
+        . Use this form for Top-100K Parquet/BigQuery telemetry feeds or 150+ custom agency domains.
         See our{" "}
         <Link href="/privacy" className="text-cyan-400 underline">
           Privacy Policy
@@ -67,19 +68,16 @@ export function InterestForm() {
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="interest-tier" className="block text-xs font-medium text-slate-300">
-            Plan Tier
+            Enterprise Inquiry Type
           </label>
           <select
             id="interest-tier"
             value={planTier}
-            onChange={(e) =>
-              setPlanTier(e.target.value as "pro_monitor" | "agency" | "enterprise")
-            }
+            onChange={(e) => setPlanTier(e.target.value as "enterprise" | "agency")}
             className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 focus:border-cyan-500 focus:outline-none"
           >
-            <option value="pro_monitor">Pro Monitor ($29/mo · 10 domains + Slack alerts)</option>
-            <option value="agency">Agency / Platform ($99/mo · 50 domains + PDF + API)</option>
-            <option value="enterprise">Enterprise Telemetry ($25K+/yr · Top-100K feed)</option>
+            <option value="enterprise">Enterprise Telemetry ($25K+/yr · Top-100K Parquet/BigQuery feed)</option>
+            <option value="agency">Custom Agency Scale ($199/mo · 150+ client domains &amp; SLA)</option>
           </select>
         </div>
 
@@ -143,7 +141,7 @@ export function InterestForm() {
           className="inline-flex items-center gap-2 rounded-xl bg-cyan-500 px-5 py-2.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:opacity-50"
         >
           {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-          <span>Reserve Early Access</span>
+          <span>Request Enterprise Sample</span>
         </button>
       </div>
 

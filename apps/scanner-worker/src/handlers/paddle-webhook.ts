@@ -1,4 +1,5 @@
 import { normalizeTarget } from "@checkoutlint/scanner-core";
+import { resolvePlanTierFromPriceId } from "@checkoutlint/shared";
 import { encryptAlertDestination } from "../security/aes-gcm.js";
 import { constantTimeEqual } from "../security/crypto-utils.js";
 import type { WorkerEnv } from "../types.js";
@@ -8,6 +9,7 @@ import type { WorkerEnv } from "../types.js";
  * - Verifies `Paddle-Signature: ts=<unix>;h1=<hmac_sha256_hex>` in constant time
  * - Rejects replay timestamps outside +/- 5 minutes
  * - Zero payment card PANs/CVVs ever received or persisted (PCI scope minimized)
+ * - Syncs BOTH `monitoring_subscriptions` AND `monitor_users.plan_tier` automatically
  */
 
 const textEncoder = new TextEncoder();
@@ -64,20 +66,31 @@ export async function verifyPaddleSignature(
   return matches ? { valid: true } : { valid: false, reason: "Invalid Paddle HMAC signature." };
 }
 
+export interface PaddleWebhookData {
+  id?: string;
+  customer_id?: string;
+  status?: string;
+  items?: Array<{
+    price?: {
+      id?: string;
+      product_id?: string;
+    };
+  }>;
+  custom_data?: {
+    userId?: string;
+    user_id?: string;
+    email?: string;
+    plan_tier?: string;
+    domain?: string;
+    alert_channel?: string;
+    alert_destination?: string;
+    cadence_hours?: number;
+  };
+}
+
 interface PaddleWebhookEvent {
   event_type?: string;
-  data?: {
-    id?: string;
-    customer_id?: string;
-    status?: string;
-    custom_data?: {
-      plan_tier?: string;
-      domain?: string;
-      alert_channel?: string;
-      alert_destination?: string;
-      cadence_hours?: number;
-    };
-  };
+  data?: PaddleWebhookData;
 }
 
 function mapPaddleStatus(
@@ -90,14 +103,48 @@ function mapPaddleStatus(
   return "active";
 }
 
-function mapPlanTier(raw?: string): "pro_monitor" | "agency" | "api_growth" | "enterprise" {
-  if (raw === "agency" || raw === "api_growth" || raw === "enterprise") return raw;
+export function resolvePlanTierFromPaddleEvent(
+  data: PaddleWebhookData | undefined
+): "pro_monitor" | "agency" | "api_growth" | "enterprise" {
+  const firstPriceId = data?.items?.[0]?.price?.id;
+  const fromCatalog = resolvePlanTierFromPriceId(firstPriceId);
+  if (fromCatalog) return fromCatalog;
+
+  const raw = data?.custom_data?.plan_tier;
+  if (raw === "agency" || raw === "api_growth" || raw === "enterprise" || raw === "pro_monitor") {
+    return raw;
+  }
   return "pro_monitor";
 }
 
 function mapCadence(raw?: number): 1 | 6 | 12 | 24 | 168 {
   if (raw === 1 || raw === 6 || raw === 12 || raw === 24 || raw === 168) return raw;
   return 24;
+}
+
+async function syncMonitorUserPlanTier(
+  db: D1Database,
+  userId: string | undefined,
+  email: string | undefined,
+  newPlanTier: string
+): Promise<void> {
+  try {
+    if (userId) {
+      await db
+        .prepare(`UPDATE monitor_users SET plan_tier = ?1 WHERE id = ?2`)
+        .bind(newPlanTier, userId)
+        .run();
+      return;
+    }
+    if (email) {
+      await db
+        .prepare(`UPDATE monitor_users SET plan_tier = ?1 WHERE LOWER(email) = LOWER(?2)`)
+        .bind(newPlanTier, email.trim())
+        .run();
+    }
+  } catch {
+    // Non-fatal if user record does not exist yet
+  }
 }
 
 export async function handlePaddleWebhook(request: Request, env: WorkerEnv): Promise<Response> {
@@ -128,13 +175,15 @@ export async function handlePaddleWebhook(request: Request, env: WorkerEnv): Pro
 
   const status = mapPaddleStatus(eventType, sub.status);
   const now = new Date().toISOString();
+  const custom = sub.custom_data ?? {};
+  const targetUserId = custom.userId ?? custom.user_id;
+  const targetEmail = custom.email;
 
   if (
     eventType === "subscription.activated" ||
     eventType === "subscription.created" ||
     eventType === "subscription.updated"
   ) {
-    const custom = sub.custom_data ?? {};
     let domain = "pending-setup.example";
     if (custom.domain) {
       try {
@@ -144,8 +193,8 @@ export async function handlePaddleWebhook(request: Request, env: WorkerEnv): Pro
       }
     }
 
-    const planTier = mapPlanTier(custom.plan_tier);
-    const cadenceHours = mapCadence(custom.cadence_hours);
+    const planTier = resolvePlanTierFromPaddleEvent(sub);
+    const cadenceHours = mapCadence(custom.cadence_hours ?? (planTier === "agency" ? 6 : 24));
     const alertChannel =
       custom.alert_channel === "slack" || custom.alert_channel === "email"
         ? custom.alert_channel
@@ -188,6 +237,13 @@ export async function handlePaddleWebhook(request: Request, env: WorkerEnv): Pro
         custom.alert_destination ? 1 : 0
       )
       .run();
+
+    // Immediately upgrade user's /app workspace tier when subscription is active
+    if (status === "active") {
+      await syncMonitorUserPlanTier(env.DB, targetUserId, targetEmail, planTier);
+    } else if (status === "canceled") {
+      await syncMonitorUserPlanTier(env.DB, targetUserId, targetEmail, "free_sandbox");
+    }
   } else if (
     eventType === "subscription.canceled" ||
     eventType === "subscription.paused" ||
@@ -198,6 +254,10 @@ export async function handlePaddleWebhook(request: Request, env: WorkerEnv): Pro
     )
       .bind(status, now, sub.id)
       .run();
+
+    if (status === "canceled") {
+      await syncMonitorUserPlanTier(env.DB, targetUserId, targetEmail, "free_sandbox");
+    }
   }
 
   console.log(

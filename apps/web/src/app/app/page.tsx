@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { PADDLE_BILLING, type BillingInterval, type PaidMonitorPlanTier } from "@checkoutlint/shared";
+import { openPaddlePlanCheckout } from "@/lib/paddle-client";
 import {
   Activity,
   ArrowRight,
   Bell,
   CheckCircle2,
+  CreditCard,
   ExternalLink,
   Lock,
   LogOut,
@@ -15,6 +18,7 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 
@@ -67,11 +71,23 @@ function gradeBadgeClass(grade: string, wafActive: boolean): string {
   return "border-rose-500/40 bg-rose-500/15 text-rose-300";
 }
 
-export default function MonitorAppPage() {
+function MonitorAppInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialPlanParam = searchParams.get("plan");
+  const initialIntervalParam: BillingInterval =
+    searchParams.get("interval") === "annual" ? "annual" : "monthly";
+  const upgradedFlag = searchParams.get("upgraded") === "1";
+
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<MonitorUser | null>(null);
   const [domains, setDomains] = useState<MonitoredDomain[]>([]);
+
+  const [showUpgradePanel, setShowUpgradePanel] = useState(
+    initialPlanParam === "pro" || initialPlanParam === "agency"
+  );
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>(initialIntervalParam);
+  const [checkoutBusy, setCheckoutBusy] = useState<PaidMonitorPlanTier | null>(null);
 
   const [domainInput, setDomainInput] = useState("");
   const [cadence, setCadence] = useState<"daily" | "6h">("daily");
@@ -80,7 +96,14 @@ export default function MonitorAppPage() {
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(
+    upgradedFlag
+      ? {
+          kind: "ok",
+          text: "Subscription checkout completed! Your workspace domain quota updates automatically as soon as Paddle confirms activation.",
+        }
+      : null
+  );
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
@@ -113,6 +136,40 @@ export default function MonitorAppPage() {
   useEffect(() => {
     void loadWorkspace();
   }, [loadWorkspace]);
+
+  const handleLaunchPaddleCheckout = async (plan: PaidMonitorPlanTier) => {
+    if (!user) return;
+    setCheckoutBusy(plan);
+    setNotice(null);
+    try {
+      await openPaddlePlanCheckout({
+        plan,
+        interval: billingInterval,
+        userId: user.id,
+        email: user.email,
+        onCompleted: () => {
+          setNotice({
+            kind: "ok",
+            text: "Paddle checkout completed! Refreshing your upgraded workspace quota...",
+          });
+          setShowUpgradePanel(false);
+          setTimeout(() => {
+            void loadWorkspace();
+          }, 1500);
+        },
+      });
+    } catch (err) {
+      setNotice({
+        kind: "err",
+        text:
+          err instanceof Error
+            ? err.message
+            : "Could not open Paddle Checkout overlay. Try again or contact contact@checkoutlint.dev.",
+      });
+    } finally {
+      setCheckoutBusy(null);
+    }
+  };
 
   const handleAddDomain = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -274,6 +331,8 @@ export default function MonitorAppPage() {
   }
 
   const atLimit = domains.length >= user.domainLimit;
+  const proProd = PADDLE_BILLING.products.pro_monitor;
+  const agencyProd = PADDLE_BILLING.products.agency;
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:px-6 lg:px-8">
@@ -295,12 +354,16 @@ export default function MonitorAppPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link
-            href="/pricing"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25"
-          >
-            Upgrade Plan
-          </Link>
+          {user.planTier !== "agency" && user.planTier !== "agency_scale" && (
+            <button
+              type="button"
+              onClick={() => setShowUpgradePanel((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3.5 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {showUpgradePanel ? "Hide Upgrade Plans" : "Upgrade Plan"}
+            </button>
+          )}
           <button
             type="button"
             onClick={handleSignOut}
@@ -322,6 +385,119 @@ export default function MonitorAppPage() {
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{notice.text}</span>
+        </div>
+      )}
+
+      {/* Self-Serve Paddle Billing Upgrade Drawer */}
+      {showUpgradePanel && (
+        <div className="rounded-2xl border border-cyan-500/30 bg-[#0F172A] p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                <CreditCard className="h-4 w-4 text-cyan-400" />
+                <span>Upgrade Workspace via Paddle Billing</span>
+              </div>
+              <p className="mt-1 text-xs text-slate-400">
+                Instant plan unlock for <strong className="text-slate-200">{user.email}</strong> ·
+                Cancel anytime · Unconditional 14-day refund policy.
+              </p>
+            </div>
+
+            <div
+              role="group"
+              aria-label="Upgrade billing interval"
+              className="inline-flex items-center rounded-xl border border-slate-800 bg-slate-950 p-1"
+            >
+              <button
+                type="button"
+                onClick={() => setBillingInterval("monthly")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  billingInterval === "monthly"
+                    ? "bg-cyan-500 text-slate-950"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setBillingInterval("annual")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  billingInterval === "annual"
+                    ? "bg-cyan-500 text-slate-950"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                Annual (2 mo free)
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <div
+              className={`rounded-xl border p-5 ${
+                initialPlanParam === "pro"
+                  ? "border-cyan-500/60 bg-cyan-500/10"
+                  : "border-slate-800 bg-slate-950/70"
+              }`}
+            >
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-base font-bold text-white">{proProd.name}</h2>
+                <span className="font-mono text-xl font-bold text-cyan-300">
+                  {billingInterval === "annual" ? `$${proProd.annualUsd}/yr` : `$${proProd.monthlyUsd}/mo`}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-400">
+                Up to <strong>10 monitored domains</strong> · Daily &amp; 6-hour watchdog cadence ·
+                Encrypted Slack &amp; JSON webhook regression alerts.
+              </p>
+              <button
+                type="button"
+                disabled={checkoutBusy !== null || user.planTier === "pro_monitor"}
+                onClick={() => void handleLaunchPaddleCheckout("pro_monitor")}
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-cyan-500 px-4 py-2.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
+              >
+                {checkoutBusy === "pro_monitor"
+                  ? "Opening Paddle Checkout..."
+                  : user.planTier === "pro_monitor"
+                    ? "Current Active Plan"
+                    : `Upgrade to Pro (${billingInterval === "annual" ? "$290/yr" : "$29/mo"}) →`}
+              </button>
+            </div>
+
+            <div
+              className={`rounded-xl border p-5 ${
+                initialPlanParam === "agency"
+                  ? "border-cyan-500/60 bg-cyan-500/10"
+                  : "border-slate-800 bg-slate-950/70"
+              }`}
+            >
+              <div className="flex items-baseline justify-between">
+                <h2 className="text-base font-bold text-white">{agencyProd.name}</h2>
+                <span className="font-mono text-xl font-bold text-emerald-300">
+                  {billingInterval === "annual"
+                    ? `$${agencyProd.annualUsd}/yr`
+                    : `$${agencyProd.monthlyUsd}/mo`}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-400">
+                Up to <strong>50 client domains</strong> · 6-hour regression watchdog cadence ·
+                Priority engineering support &amp; extended diff history.
+              </p>
+              <button
+                type="button"
+                disabled={checkoutBusy !== null || user.planTier === "agency"}
+                onClick={() => void handleLaunchPaddleCheckout("agency")}
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+              >
+                {checkoutBusy === "agency"
+                  ? "Opening Paddle Checkout..."
+                  : user.planTier === "agency"
+                    ? "Current Active Plan"
+                    : `Upgrade to Agency (${billingInterval === "annual" ? "$990/yr" : "$99/mo"}) →`}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -408,9 +584,13 @@ export default function MonitorAppPage() {
         {atLimit && (
           <p className="mt-3 text-xs text-amber-300">
             You have reached the {user.domainLimit}-domain limit for {formatPlanName(user.planTier)}.{" "}
-            <Link href="/pricing" className="underline hover:text-amber-200">
+            <button
+              type="button"
+              onClick={() => setShowUpgradePanel(true)}
+              className="underline hover:text-amber-200"
+            >
               Upgrade to Pro Monitor (10 domains) or Agency (50 domains)
-            </Link>{" "}
+            </button>{" "}
             or remove an existing domain below.
           </p>
         )}
@@ -544,5 +724,19 @@ export default function MonitorAppPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function MonitorAppPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-5xl px-4 py-16 text-center text-sm text-zinc-400">
+          Loading CheckoutLint Monitor Workspace...
+        </div>
+      }
+    >
+      <MonitorAppInner />
+    </Suspense>
   );
 }
