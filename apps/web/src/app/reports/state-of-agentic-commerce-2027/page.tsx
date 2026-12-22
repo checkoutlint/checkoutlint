@@ -13,30 +13,38 @@ export const metadata: Metadata = {
 };
 
 export default async function StateOfAgenticCommercePage() {
-  const [liveRows, liveStats] = await Promise.all([
-    fetchLiveLeaderboardFromScanner(),
-    fetchLiveStatsFromScanner(),
-  ]);
-  const entries = liveRows && liveRows.length >= 5 ? liveRows : CURATED_LEADERBOARD_ENTRIES;
-  const evaluated = entries.filter((e) => !e.wafActive);
-  const total = evaluated.length || 1;
-  const stats = liveStats
-    ? {
-        curatedTotal: liveStats.curatedTotal,
-        evaluatedCount: liveStats.evaluatedCount,
-        wafActiveCount: liveStats.wafActiveCount,
-        applePayPct: liveStats.applePayPct,
-        aiSearchPct: liveStats.aiSearchPct,
-        ucpOrAcpPct: liveStats.ucpOrAcpPct ?? Math.min(100, liveStats.ucpPct + liveStats.acpPct),
-      }
-    : {
-        curatedTotal: entries.length,
-        evaluatedCount: evaluated.length,
-        wafActiveCount: entries.filter((e) => e.wafActive).length,
-        applePayPct: Math.round((evaluated.filter((e) => e.hasApplePay).length / total) * 100),
-        aiSearchPct: Math.round((evaluated.filter((e) => e.allowsAiSearchBots).length / total) * 100),
-        ucpOrAcpPct: Math.round((evaluated.filter((e) => e.hasUcp || e.hasAcp).length / total) * 100),
-      };
+  const liveStats = await fetchLiveStatsFromScanner();
+  let stats: {
+    curatedTotal: number;
+    evaluatedCount: number;
+    wafActiveCount: number;
+    applePayPct: number;
+    aiSearchPct: number;
+    ucpOrAcpPct: number;
+  };
+  if (liveStats) {
+    stats = {
+      curatedTotal: liveStats.curatedTotal,
+      evaluatedCount: liveStats.evaluatedCount,
+      wafActiveCount: liveStats.wafActiveCount,
+      applePayPct: liveStats.applePayPct,
+      aiSearchPct: liveStats.aiSearchPct,
+      ucpOrAcpPct: liveStats.ucpOrAcpPct ?? Math.min(100, liveStats.ucpPct + liveStats.acpPct),
+    };
+  } else {
+    const liveRows = await fetchLiveLeaderboardFromScanner();
+    const entries = liveRows && liveRows.length >= 5 ? liveRows : CURATED_LEADERBOARD_ENTRIES;
+    const evaluated = entries.filter((e) => !e.wafActive);
+    const total = evaluated.length || 1;
+    stats = {
+      curatedTotal: entries.length,
+      evaluatedCount: evaluated.length,
+      wafActiveCount: entries.filter((e) => e.wafActive).length,
+      applePayPct: Math.round((evaluated.filter((e) => e.hasApplePay).length / total) * 100),
+      aiSearchPct: Math.round((evaluated.filter((e) => e.allowsAiSearchBots).length / total) * 100),
+      ucpOrAcpPct: Math.round((evaluated.filter((e) => e.hasUcp || e.hasAcp).length / total) * 100),
+    };
+  }
 
   const datasetJsonLd = {
     "@context": "https://schema.org",

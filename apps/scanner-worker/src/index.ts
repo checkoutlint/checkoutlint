@@ -104,6 +104,52 @@ export default {
 
     const url = new URL(request.url);
     const pathname = url.pathname.replace(/\/+$/, "") || "/";
+    const defaultCache =
+      (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default ?? null;
+    const isPublicCacheableGet =
+      Boolean(defaultCache) &&
+      request.method === "GET" &&
+      url.hostname !== "scanner.internal" &&
+      (pathname === "/api/v1/stats" ||
+        pathname === "/api/v1/leaderboard" ||
+        pathname.startsWith("/api/v1/report/") ||
+        pathname.startsWith("/api/v1/badge/"));
+
+    if (isPublicCacheableGet && defaultCache) {
+      const cacheKey = new Request(url.toString(), { method: "GET" });
+      const cachedHit = await defaultCache.match(cacheKey);
+      if (cachedHit) {
+        const hitHeaders = new Headers(cachedHit.headers);
+        hitHeaders.set("X-Edge-Cache", "HIT");
+        return withCorsHeaders(
+          new Response(cachedHit.body, {
+            status: cachedHit.status,
+            statusText: cachedHit.statusText,
+            headers: hitHeaders,
+          }),
+          request
+        );
+      }
+    }
+
+    const cacheAndReturn = (response: Response, ttlSeconds: number): Response => {
+      if (isPublicCacheableGet && defaultCache && response.status === 200) {
+        const cacheHeaders = new Headers(response.headers);
+        cacheHeaders.set("Cache-Control", `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`);
+        const cacheKey = new Request(url.toString(), { method: "GET" });
+        ctx.waitUntil(
+          defaultCache.put(
+            cacheKey,
+            new Response(response.clone().body, {
+              status: response.status,
+              statusText: response.statusText,
+              headers: cacheHeaders,
+            })
+          )
+        );
+      }
+      return response;
+    };
 
     try {
       // Root API discovery index (so opening https://api.checkoutlint.dev/ returns sleek 200 JSON)
@@ -162,7 +208,7 @@ export default {
       if (pathname.startsWith("/api/v1/report/") && request.method === "GET") {
         const domain = decodeURIComponent(pathname.slice("/api/v1/report/".length));
         const res = await handleGetReport(domain, env);
-        return withCorsHeaders(res, request);
+        return withCorsHeaders(cacheAndReturn(res, 300), request);
       }
 
       // POST /api/v1/rescan/:domain
@@ -172,6 +218,15 @@ export default {
           forceRescan: true,
           domainOverride: domain,
         });
+        if (defaultCache && res.ok) {
+          const clean = domain.trim().toLowerCase();
+          ctx.waitUntil(
+            Promise.allSettled([
+              defaultCache.delete(new Request(`${url.origin}/api/v1/report/${encodeURIComponent(clean)}`, { method: "GET" })),
+              defaultCache.delete(new Request(`${url.origin}/api/v1/badge/${encodeURIComponent(clean)}.svg`, { method: "GET" })),
+            ])
+          );
+        }
         return withCorsHeaders(res, request);
       }
 
@@ -201,19 +256,19 @@ export default {
           scan = null;
         }
 
-        return renderScanBadgeResponse(scan, track, theme);
+        return cacheAndReturn(renderScanBadgeResponse(scan, track, theme), 1800);
       }
 
       // GET /api/v1/leaderboard
       if (pathname === "/api/v1/leaderboard" && request.method === "GET") {
         const res = await handleLeaderboard(request, env);
-        return withCorsHeaders(res, request);
+        return withCorsHeaders(cacheAndReturn(res, 300), request);
       }
 
       // GET /api/v1/stats (Live D1 cohort totals incl. evaluated + Edge WAF N/A)
       if (pathname === "/api/v1/stats" && request.method === "GET") {
         const res = await handleGlobalStats(env);
-        return withCorsHeaders(res, request);
+        return withCorsHeaders(cacheAndReturn(res, 300), request);
       }
 
       // POST /api/v1/interest (Opt-in Pro/Agency/Enterprise early access request)

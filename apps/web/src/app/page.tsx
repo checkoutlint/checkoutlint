@@ -15,27 +15,33 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [liveStats, liveRows] = await Promise.all([
-    fetchLiveStatsFromScanner(),
-    fetchLiveLeaderboardFromScanner(),
-  ]);
-  const entries = liveRows && liveRows.length >= 5 ? liveRows : CURATED_LEADERBOARD_ENTRIES;
-  const evaluated = entries.filter((e) => !e.wafActive);
-  const total = evaluated.length || 1;
-  const stats = liveStats
-    ? {
-        applePayPct: liveStats.applePayPct,
-        aiSearchPct: liveStats.aiSearchPct,
-        ucpOrAcpPct:
-          liveStats.ucpOrAcpPct ?? Math.min(100, liveStats.ucpPct + liveStats.acpPct),
-        llmsTxtPct: liveStats.llmsTxtPct,
-      }
-    : {
-        applePayPct: Math.round((evaluated.filter((e) => e.hasApplePay).length / total) * 100),
-        aiSearchPct: Math.round((evaluated.filter((e) => e.allowsAiSearchBots).length / total) * 100),
-        ucpOrAcpPct: Math.round((evaluated.filter((e) => e.hasUcp || e.hasAcp).length / total) * 100),
-        llmsTxtPct: Math.round((evaluated.filter((e) => e.hasLlmsTxt).length / total) * 100),
-      };
+  const liveStats = await fetchLiveStatsFromScanner();
+  let stats: {
+    applePayPct: number;
+    aiSearchPct: number;
+    ucpOrAcpPct: number;
+    llmsTxtPct: number;
+  };
+  if (liveStats) {
+    stats = {
+      applePayPct: liveStats.applePayPct,
+      aiSearchPct: liveStats.aiSearchPct,
+      ucpOrAcpPct:
+        liveStats.ucpOrAcpPct ?? Math.min(100, liveStats.ucpPct + liveStats.acpPct),
+      llmsTxtPct: liveStats.llmsTxtPct,
+    };
+  } else {
+    const liveRows = await fetchLiveLeaderboardFromScanner();
+    const entries = liveRows && liveRows.length >= 5 ? liveRows : CURATED_LEADERBOARD_ENTRIES;
+    const evaluated = entries.filter((e) => !e.wafActive);
+    const total = evaluated.length || 1;
+    stats = {
+      applePayPct: Math.round((evaluated.filter((e) => e.hasApplePay).length / total) * 100),
+      aiSearchPct: Math.round((evaluated.filter((e) => e.allowsAiSearchBots).length / total) * 100),
+      ucpOrAcpPct: Math.round((evaluated.filter((e) => e.hasUcp || e.hasAcp).length / total) * 100),
+      llmsTxtPct: Math.round((evaluated.filter((e) => e.hasLlmsTxt).length / total) * 100),
+    };
+  }
 
   const webAppJsonLd = {
     "@context": "https://schema.org",

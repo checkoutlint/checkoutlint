@@ -3,7 +3,7 @@
   "name": "checkoutlint",
   "compatibility_date": "2026-12-19",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "vinext/server/fetch-handler",
+  "main": "./src/worker-entry.ts",
   "routes": [
     {
       "pattern": "checkoutlint.dev",

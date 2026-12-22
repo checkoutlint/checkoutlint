@@ -3,19 +3,42 @@ import type { WorkerEnv } from "../types.js";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+const STATS_KV_KEY = "agg:stats:v1";
+
 export async function handleGlobalStats(env: WorkerEnv): Promise<Response> {
-  const stats = await queryGlobalBenchmarkStats(env.DB);
-  return Response.json(
-    {
-      rubricVersion: env.RUBRIC_VERSION ?? "2026.4",
-      computedAt: new Date().toISOString(),
-      stats,
-    },
-    {
+  const cached = await env.SCAN_CACHE.get(STATS_KV_KEY, "text");
+  if (cached) {
+    return new Response(cached, {
       status: 200,
-      headers: { "Cache-Control": "public, max-age=300, s-maxage=1800" },
-    }
-  );
+      headers: {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "public, max-age=300, s-maxage=1800",
+        "X-KV-Cache": "HIT",
+      },
+    });
+  }
+
+  const stats = await queryGlobalBenchmarkStats(env.DB);
+  const body = JSON.stringify({
+    rubricVersion: env.RUBRIC_VERSION ?? "2026.4",
+    computedAt: new Date().toISOString(),
+    stats,
+  });
+
+  try {
+    await env.SCAN_CACHE.put(STATS_KV_KEY, body, { expirationTtl: 300 });
+  } catch {
+    // Non-fatal KV write failure
+  }
+
+  return new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=300, s-maxage=1800",
+      "X-KV-Cache": "MISS",
+    },
+  });
 }
 
 export async function handleInterestLead(request: Request, env: WorkerEnv): Promise<Response> {
