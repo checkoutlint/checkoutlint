@@ -163,9 +163,9 @@ export function evaluateApplePayCheck(
   }
 
   // Case 3: Neither primary nor sibling returned a valid association file
-  let summary = `No Apple Pay domain association file observed at /.well-known/apple-developer-merchantid-domain-association (HTTP ${pStatus ?? "error"}).`;
+  let summary = `No Apple Pay domain association file observed on ${hostname} (HTTP ${pStatus ?? "error"}).`;
   let details =
-    "Apple Pay on the Web requires an extensionless association file served directly with HTTP 200 and zero 3xx redirects. Note: merchants processing payments exclusively on an external hosted checkout subdomain (e.g., checkout.stripe.com or checkout.shopify.com) may host verification on that subdomain instead.";
+    `No Apple Pay domain association file observed on primary origin (HTTP ${pStatus ?? "error"}). Normal if express checkout runs exclusively on a hosted checkout subdomain (e.g., checkout.${hostname}, checkout.stripe.com, or shop.app); upload the extensionless file with HTTP 200 and zero 3xx redirects if Apple Pay renders directly on ${hostname}.`;
   let fixTemplate: "FIX_APPLE_PAY_UPLOAD_MISSING" | "FIX_APPLE_PAY_REDIRECT_PARITY" | "FIX_CF_WAF_APPLE_PAY" =
     "FIX_APPLE_PAY_UPLOAD_MISSING";
 
@@ -322,6 +322,9 @@ export function evaluatePaymentHeadersChecks(
       if (!cspAllowsOrigin(scriptSrc, "https://pay.google.com")) blockers.push("script-src restricts https://pay.google.com");
     }
 
+    const hasWildcardSrc =
+      Boolean(scriptSrc && scriptSrc.includes("*")) || Boolean(frameSrc && frameSrc.includes("*"));
+
     if (blockers.length > 0) {
       cspScore = 0;
       cspStatus = "fail";
@@ -332,11 +335,23 @@ export function evaluatePaymentHeadersChecks(
       cspStatus = "warn";
       cspSummary = "Enforced CSP present with minor wallet worker advisory.";
       cspDetails = warnings.join("; ");
+    } else if (hasWildcardSrc) {
+      cspScore = 7;
+      cspStatus = "warn";
+      cspSummary = "Permissive wildcard (*) Content-Security-Policy observed on / (tighten for PCI DSS v4.0).";
+      cspDetails =
+        "Wildcard (*) in script-src or frame-src allows payment SDKs to load without conflicts, but offers limited script-integrity hardening. Scope directives to explicit trusted origins.";
+    } else if (detectedWallets.length === 0) {
+      cspScore = 10;
+      cspStatus = "pass";
+      cspSummary = "Baseline Content-Security-Policy observed on / (no wallet SDK loaded on landing HTML).";
+      cspDetails =
+        "Checked enforced CSP directives on the landing origin (no client-side payment wallet SDK scripts were detected on /; inspect your dedicated /checkout origin directly if hosted separately).";
     } else {
       cspScore = 10;
       cspStatus = "pass";
       cspSummary = "Enforced Content-Security-Policy observed with no payment-origin conflicts.";
-      cspDetails = `Checked enforced CSP directives against detected wallet integrations (${detectedWallets.length > 0 ? detectedWallets.join(", ") : "standard baseline"}).`;
+      cspDetails = `Checked enforced CSP directives against detected wallet integrations (${detectedWallets.join(", ")}).`;
     }
   }
 

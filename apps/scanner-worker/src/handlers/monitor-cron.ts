@@ -250,118 +250,150 @@ export async function runDueMonitoringChecks(env: WorkerEnv): Promise<{
     }
   }
 
-  // Also check user-configured Pro Monitor MVP domains due for daily or 6h checks
-  interface DueUserDomainRow {
-    id: string;
-    domain: string;
-    cadence: string;
-    alert_channel: string;
-    alert_webhook_encrypted: string | null;
-    last_checked_at: string | null;
-  }
+  return { checked, alertsSent };
+}
 
+interface DueUserDomainRow {
+  id: string;
+  domain: string;
+  cadence: string;
+  alert_channel: string;
+  alert_webhook_encrypted: string | null;
+  last_checked_at: string | null;
+}
+
+/**
+ * Fans out all due PAID user monitored domains onto Cloudflare Queues (`CRAWL_QUEUE`)
+ * on a true 6-hour schedule (every 6 hours UTC), avoiding the 15-domain cron timeout cap.
+ * Free Sandbox accounts remain manual "Check Now" only.
+ */
+export async function enqueueDueUserMonitorJobs(env: WorkerEnv): Promise<number> {
   try {
-    const cutoff6h = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
-    const cutoff24h = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const cutoff6h = new Date(Date.now() - 5.5 * 3600 * 1000).toISOString();
+    const cutoff24h = new Date(Date.now() - 23.5 * 3600 * 1000).toISOString();
     const userDue = await env.DB.prepare(
-      `SELECT id, domain, cadence, alert_channel, alert_webhook_encrypted, last_checked_at
-       FROM user_monitored_domains
-       WHERE last_checked_at IS NULL
-          OR (cadence = '6h' AND last_checked_at <= ?1)
-          OR (cadence != '6h' AND last_checked_at <= ?2)
-       ORDER BY COALESCE(last_checked_at, '1970-01-01') ASC
-       LIMIT 15`
+      `SELECT d.id, d.domain
+       FROM user_monitored_domains d
+       INNER JOIN monitor_users u ON u.id = d.user_id
+       WHERE u.plan_tier IN ('pro_monitor', 'agency', 'agency_scale')
+         AND (
+           d.last_checked_at IS NULL
+           OR (d.cadence = '6h' AND d.last_checked_at <= ?1)
+           OR (d.cadence != '6h' AND d.last_checked_at <= ?2)
+         )
+       ORDER BY COALESCE(d.last_checked_at, '1970-01-01') ASC
+       LIMIT 200`
     )
       .bind(cutoff6h, cutoff24h)
-      .all<DueUserDomainRow>();
+      .all<{ id: string; domain: string }>();
 
-    for (const row of userDue.results ?? []) {
-      try {
-        const previous = await getLatestScanForDomain(env.DB, row.domain);
-        const current = await runDomainScan(row.domain, {
-          mode: "batch",
-          optOutChecker: (h, r) => isDomainOptedOut(env.OPT_OUT_KV, h, r),
-        });
-        checked += 1;
+    const rows = userDue.results ?? [];
+    if (rows.length === 0) return 0;
 
-        await persistScanResult(env.DB, current, "monitor");
+    // Cloudflare Queue sendBatch supports up to 100 messages per call
+    for (let offset = 0; offset < rows.length; offset += 100) {
+      const slice = rows.slice(offset, offset + 100);
+      await env.CRAWL_QUEUE.sendBatch(
+        slice.map((r, i) => ({
+          body: { domain: r.domain, mode: "monitor" as const, userDomainId: r.id },
+          delaySeconds: Math.min(1800, (offset + i) * 5 + Math.floor(Math.random() * 5)),
+        }))
+      );
+    }
+    return rows.length;
+  } catch {
+    return 0;
+  }
+}
 
-        const findings = previous ? detectRegressions(previous, current) : [];
-        let diffSummary = current.wafActive
-          ? "Edge WAF N/A observed (no false alert triggered)"
-          : findings.length > 0
-            ? `Regression alert: ${findings.map((f) => f.message).join(" | ")}`
-            : `Scheduled check: ${current.scores.combinedGrade} (${current.scores.combined}/100) — no regressions`;
+export async function processSingleUserMonitorDomain(
+  env: WorkerEnv,
+  userDomainId: string
+): Promise<{ checked: boolean; alertSent: boolean }> {
+  const row = await env.DB.prepare(
+    `SELECT d.id, d.domain, d.cadence, d.alert_channel, d.alert_webhook_encrypted, d.last_checked_at
+     FROM user_monitored_domains d
+     INNER JOIN monitor_users u ON u.id = d.user_id
+     WHERE d.id = ?1 AND u.plan_tier IN ('pro_monitor', 'agency', 'agency_scale')`
+  )
+    .bind(userDomainId)
+    .first<DueUserDomainRow>();
 
-        if (findings.length > 0 && row.alert_webhook_encrypted && encKey) {
-          const destUrl = await decryptAlertDestination(row.alert_webhook_encrypted, encKey);
-          if (destUrl.startsWith("https://")) {
-            const payload =
-              row.alert_channel === "slack"
-                ? buildSlackAlertPayload(current, findings)
-                : {
-                    event: "checkoutlint.regression",
-                    domain: current.hostname,
-                    scannedAt: current.scannedAt,
-                    scores: current.scores,
-                    findings,
-                    reportUrl: `${BRAND.origin}/report/${encodeURIComponent(current.hostname)}`,
-                  };
-            const hookRes = await fetch(destUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json", "User-Agent": BRAND.botUserAgent },
-              body: JSON.stringify(payload),
-              signal: AbortSignal.timeout(5_000),
-            });
-            if (hookRes.ok) {
-              alertsSent += 1;
-            } else {
-              diffSummary += ` (webhook HTTP ${hookRes.status})`;
-            }
-          }
-        }
+  if (!row) return { checked: false, alertSent: false };
 
-        const checkedAt = new Date().toISOString();
-        await env.DB.prepare(
-          `UPDATE user_monitored_domains SET
-             last_combined_score = ?1,
-             last_track_a_score = ?2,
-             last_track_b_score = ?3,
-             last_grade = ?4,
-             last_waf_active = ?5,
-             last_apple_pay = ?6,
-             last_ucp = ?7,
-             last_diff_summary = ?8,
-             last_checked_at = ?9,
-             updated_at = ?9
-           WHERE id = ?10`
-        )
-          .bind(
-            current.scores.combined,
-            current.scores.trackA.score,
-            current.scores.trackB.score,
-            current.scores.combinedGrade,
-            current.wafActive ? 1 : 0,
-            current.signals.protocols.applePayDomainVerified ? 1 : 0,
-            current.signals.protocols.ucpVersion ? 1 : 0,
-            diffSummary,
-            checkedAt,
-            row.id
-          )
-          .run();
-      } catch (err) {
-        console.error(
-          JSON.stringify({
-            event: "user_monitor_check_error",
-            domain: row.domain,
-            error: err instanceof Error ? err.message : String(err),
-          })
-        );
+  const encKey = env.ALERT_ENCRYPTION_KEY ?? env.RATE_LIMIT_MASTER_SECRET ?? "";
+  const previous = await getLatestScanForDomain(env.DB, row.domain);
+  const current = await runDomainScan(row.domain, {
+    mode: "batch",
+    optOutChecker: (h, r) => isDomainOptedOut(env.OPT_OUT_KV, h, r),
+  });
+
+  await persistScanResult(env.DB, current, "monitor");
+
+  const findings = previous ? detectRegressions(previous, current) : [];
+  let diffSummary = current.wafActive
+    ? "Edge WAF N/A observed (no false alert triggered)"
+    : findings.length > 0
+      ? `Regression alert: ${findings.map((f) => f.message).join(" | ")}`
+      : `Scheduled check: ${current.scores.combinedGrade} (${current.scores.combined}/100) — no regressions`;
+
+  let alertSent = false;
+  if (findings.length > 0 && row.alert_webhook_encrypted && encKey) {
+    const destUrl = await decryptAlertDestination(row.alert_webhook_encrypted, encKey);
+    if (destUrl.startsWith("https://")) {
+      const payload =
+        row.alert_channel === "slack"
+          ? buildSlackAlertPayload(current, findings)
+          : {
+              event: "checkoutlint.regression",
+              domain: current.hostname,
+              scannedAt: current.scannedAt,
+              scores: current.scores,
+              findings,
+              reportUrl: `${BRAND.origin}/report/${encodeURIComponent(current.hostname)}`,
+            };
+      const hookRes = await fetch(destUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "User-Agent": BRAND.botUserAgent },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (hookRes.ok) {
+        alertSent = true;
+      } else {
+        diffSummary += ` (webhook HTTP ${hookRes.status})`;
       }
     }
-  } catch {
-    // Table may not exist yet before migration 0004 is applied
   }
 
-  return { checked, alertsSent };
+  const checkedAt = new Date().toISOString();
+  await env.DB.prepare(
+    `UPDATE user_monitored_domains SET
+       last_combined_score = ?1,
+       last_track_a_score = ?2,
+       last_track_b_score = ?3,
+       last_grade = ?4,
+       last_waf_active = ?5,
+       last_apple_pay = ?6,
+       last_ucp = ?7,
+       last_diff_summary = ?8,
+       last_checked_at = ?9,
+       updated_at = ?9
+     WHERE id = ?10`
+  )
+    .bind(
+      current.scores.combined,
+      current.scores.trackA.score,
+      current.scores.trackB.score,
+      current.scores.combinedGrade,
+      current.wafActive ? 1 : 0,
+      current.signals.protocols.applePayDomainVerified ? 1 : 0,
+      current.signals.protocols.ucpVersion ? 1 : 0,
+      diffSummary,
+      checkedAt,
+      row.id
+    )
+    .run();
+
+  return { checked: true, alertSent };
 }

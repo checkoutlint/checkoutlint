@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { normalizeTarget, runDomainScan } from "@checkoutlint/scanner-core";
 import { BRAND } from "@checkoutlint/shared";
@@ -34,7 +35,12 @@ async function loadOrScanDomain(rawDomain: string): Promise<{
   }
 
   // On Cloudflare Workers, read/execute via zero-hop SCANNER_SERVICE (D1 + 24h KV cache)
-  const cfResult = await fetchOrRunReportFromScanner(target.canonicalHost);
+  const reqHeaders = await headers();
+  const clientIp =
+    reqHeaders.get("cf-connecting-ip") ??
+    reqHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    null;
+  const cfResult = await fetchOrRunReportFromScanner(target.canonicalHost, clientIp);
   if (cfResult) {
     return { hostname: target.canonicalHost, ...cfResult };
   }

@@ -28,7 +28,7 @@ export default async function LeaderboardPage() {
         wafActiveCount: liveStats.wafActiveCount,
         applePayPct: liveStats.applePayPct,
         aiSearchPct: liveStats.aiSearchPct,
-        ucpOrAcpPct: Math.min(100, liveStats.ucpPct + liveStats.acpPct),
+        ucpOrAcpPct: liveStats.ucpOrAcpPct ?? Math.min(100, liveStats.ucpPct + liveStats.acpPct),
       }
     : {
         curatedTotal: entries.length,

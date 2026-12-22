@@ -21,16 +21,52 @@ export default function PricingPage() {
           Catch Silent Safari Checkout &amp; Protocol Regressions for $29/mo.
         </h1>
         <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
-          One Cloudflare rule or theme deploy can silently disrupt Apple Pay{" "}
-          <code className="font-mono text-slate-200">.well-known</code> or Payment CSP and drop
-          mobile conversion overnight. Zero checkout JS scripts and no $20K/yr enterprise RUM
-          contract—public scans stay 100% free forever, with automated daily monitoring + Google
-          UCP &amp; Stripe ACP readiness starting at $29/mo.
+          One Cloudflare redirect rule, Shopify app install, or CDN deploy can silently disrupt
+          Apple Pay <code className="font-mono text-slate-200">.well-known</code> or Payment CSP and
+          drop mobile Safari conversion overnight. Public 1-click scans and our MIT CLI stay 100%
+          free forever—upgrade to Pro or Agency for automated 6-hour out-of-band monitoring and
+          white-label client audits.
         </p>
       </div>
 
       {/* 4-Tier Interactive Monthly / Annual Cards */}
       <PricingCards />
+
+      {/* Why Pro/Agency Watchdog vs Free CLI? */}
+      <div className="mt-10 rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
+        <h2 className="text-base font-semibold text-slate-100">
+          Why pay for Pro / Agency Watchdog when the CLI &amp; GitHub Action are MIT-licensed?
+        </h2>
+        <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+          Run <code className="font-mono text-cyan-300">npx checkoutlint</code> in CI to catch
+          regressions during code deploys—it is free forever. Most silent checkout regressions in
+          production, however, happen <strong>out-of-band</strong> and never trigger a Git commit:
+        </p>
+        <div className="mt-4 grid gap-4 md:grid-cols-2 text-xs">
+          <div className="rounded-xl border border-slate-800 bg-[#080C17] p-4">
+            <p className="font-mono font-semibold text-slate-200">
+              Free MIT CLI &amp; GitHub Action
+            </p>
+            <ul className="mt-2 space-y-1.5 text-slate-400">
+              <li>• Runs on pull requests &amp; theme deploys inside your repo</li>
+              <li>• Great for pre-merge CI gates on a single codebase</li>
+              <li>• Misses Cloudflare dashboard rules, DNS changes, and Shopify app injections</li>
+              <li>• Requires maintaining your own cron runner, state DB, and Slack alert diffs</li>
+            </ul>
+          </div>
+          <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/5 p-4">
+            <p className="font-mono font-semibold text-cyan-200">
+              Pro ($29/mo) &amp; Agency ($99/mo) Watchdog
+            </p>
+            <ul className="mt-2 space-y-1.5 text-slate-300">
+              <li>• Runs 24/7 every 6 hours from Cloudflare edge—no repo access required</li>
+              <li>• Catches out-of-band Cloudflare WAF/redirect rules &amp; third-party app drift</li>
+              <li>• Stores longitudinal diffs &amp; sends AES-256-GCM encrypted Slack alerts</li>
+              <li>• Generates 100% unbranded White-Label Client PDFs across 50 storefronts</li>
+            </ul>
+          </div>
+        </div>
+      </div>
 
       {/* Agency 2-Way ROI Spotlight */}
       <div className="mt-10 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-6">

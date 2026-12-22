@@ -53,6 +53,8 @@ export interface LiveBenchmarkStats {
   ucpPct: number;
   acpValidCount: number;
   acpPct: number;
+  ucpOrAcpValidCount?: number;
+  ucpOrAcpPct?: number;
   llmsTxtValidCount: number;
   llmsTxtPct: number;
   aiSearchAllowedCount: number;
@@ -166,7 +168,8 @@ export async function proxyToScanner(
 }
 
 export async function fetchOrRunReportFromScanner(
-  hostname: string
+  hostname: string,
+  clientIp?: string | null
 ): Promise<{ scan: ScanResult | null; optedOut: boolean; error: string | null } | null> {
   const svc = await getScannerService();
   if (!svc) return null;
@@ -190,10 +193,18 @@ export async function fetchOrRunReportFromScanner(
     }
   }
 
-  // 2. Otherwise trigger live edge scan via checkoutlint-scanner (persists to D1 + 24h KV)
+  // 2. Otherwise trigger live edge scan via checkoutlint-scanner (forwarding caller IP so direct hits never collide on 0.0.0.0)
+  const scanHeaders: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+  };
+  if (clientIp) {
+    scanHeaders["CF-Connecting-IP"] = clientIp;
+  }
+
   const scanRes = await svc.fetch("https://scanner.internal/api/v1/scan", {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    headers: scanHeaders,
     body: JSON.stringify({ url: hostname }),
   });
 

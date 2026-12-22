@@ -17,7 +17,7 @@ export interface RateLimitCheckResult {
   reason?: string;
 }
 
-const HOURLY_SCAN_LIMIT = 30;
+const HOURLY_SCAN_LIMIT = 60;
 const HOURLY_TTL_SECONDS = 3600;
 const RESCAN_COOLDOWN_SECONDS = 600;
 
@@ -35,7 +35,7 @@ export async function checkScanRateLimit(params: {
       return {
         allowed: false,
         retryAfterSeconds: 60,
-        reason: "Burst rate limit exceeded (max 6 scans/minute).",
+        reason: "Burst rate limit exceeded (max 15 scans/minute).",
       };
     }
   }

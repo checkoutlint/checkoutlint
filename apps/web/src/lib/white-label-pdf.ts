@@ -26,12 +26,21 @@ function statusBadgeHtml(status: string): string {
   }
 }
 
-export function buildWhiteLabelAuditHtml(scan: ScanResult, agencyNameRaw?: string): string {
+export interface WhiteLabelAuditOptions {
+  whiteLabel?: boolean;
+}
+
+export function buildWhiteLabelAuditHtml(
+  scan: ScanResult,
+  agencyNameRaw?: string,
+  options: WhiteLabelAuditOptions = {}
+): string {
   const preparedBy = (agencyNameRaw ?? "").trim();
-  const brandTitle = preparedBy ? esc(preparedBy) : esc(BRAND.name);
-  const subtitle = preparedBy
-    ? `Web Checkout, Digital Wallet &amp; Agentic Commerce Readiness Audit · Powered by ${esc(BRAND.name)} Rubric v${esc(scan.rubricVersion)}`
-    : `Web Checkout, Digital Wallet &amp; Agentic Commerce Readiness Audit · Rubric v${esc(scan.rubricVersion)}`;
+  const isTrueWhiteLabel = Boolean(options.whiteLabel && preparedBy);
+  const brandTitle = isTrueWhiteLabel ? esc(preparedBy) : esc(BRAND.name);
+  const subtitle = isTrueWhiteLabel
+    ? `Web Checkout, Digital Wallet &amp; Agentic Commerce Readiness Audit · Rubric v${esc(scan.rubricVersion)}`
+    : `Web Checkout, Digital Wallet &amp; Agentic Commerce Readiness Audit · ${esc(BRAND.name)} Rubric v${esc(scan.rubricVersion)}`;
 
   const combinedScore = scan.wafActive ? "N/A" : `${scan.scores.combined ?? "—"}/100`;
   const trackAScore = scan.wafActive ? "N/A" : `${scan.scores.trackA.score ?? "—"}/100`;
@@ -197,7 +206,7 @@ export function buildWhiteLabelAuditHtml(scan: ScanResult, agencyNameRaw?: strin
 </head>
 <body>
   <div class="toolbar">
-    <span><strong>Client Executive Audit Report</strong> — ${esc(scan.hostname)} ${preparedBy ? `(White-Label: ${brandTitle})` : ""}</span>
+    <span><strong>Client Executive Audit Report</strong> — ${esc(scan.hostname)} ${isTrueWhiteLabel ? `(White-Label: ${brandTitle})` : ""}</span>
     <button type="button" onclick="window.print()">Print / Save as PDF</button>
   </div>
 
@@ -276,15 +285,22 @@ export function buildWhiteLabelAuditHtml(scan: ScanResult, agencyNameRaw?: strin
   </table>
 
   <div class="footer">
-    <strong>Methodology &amp; Neutrality Notice:</strong> ${esc(LEGAL_COPY.perReportDisclaimer)}
-    Live interactive report: <span class="mono">${esc(BRAND.origin)}/report/${esc(encodeURIComponent(scan.hostname))}</span>
+    <strong>Methodology &amp; Neutrality Notice:</strong> ${esc(LEGAL_COPY.perReportDisclaimer)}${
+      isTrueWhiteLabel
+        ? ""
+        : `\n    Live interactive report: <span class="mono">${esc(BRAND.origin)}/report/${esc(encodeURIComponent(scan.hostname))}</span>`
+    }
   </div>
 </body>
 </html>`;
 }
 
-export function openWhiteLabelAuditReport(scan: ScanResult, agencyName?: string): boolean {
-  const html = buildWhiteLabelAuditHtml(scan, agencyName);
+export function openWhiteLabelAuditReport(
+  scan: ScanResult,
+  agencyName?: string,
+  options: WhiteLabelAuditOptions = {}
+): boolean {
+  const html = buildWhiteLabelAuditHtml(scan, agencyName, options);
   const popup = window.open("", "_blank", "noopener,noreferrer");
   if (!popup) return false;
   popup.document.open();

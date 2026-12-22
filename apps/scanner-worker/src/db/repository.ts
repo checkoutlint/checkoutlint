@@ -459,6 +459,8 @@ export interface GlobalBenchmarkStats {
   ucpPct: number;
   acpValidCount: number;
   acpPct: number;
+  ucpOrAcpValidCount: number;
+  ucpOrAcpPct: number;
   llmsTxtValidCount: number;
   llmsTxtPct: number;
   aiSearchAllowedCount: number;
@@ -478,6 +480,7 @@ export async function queryGlobalBenchmarkStats(db: D1Database): Promise<GlobalB
         SUM(CASE WHEN latest_waf_active = 0 AND has_apple_pay = 1 THEN 1 ELSE 0 END) AS apple_pay_valid,
         SUM(CASE WHEN latest_waf_active = 0 AND has_ucp = 1 THEN 1 ELSE 0 END) AS ucp_valid,
         SUM(CASE WHEN latest_waf_active = 0 AND has_acp = 1 THEN 1 ELSE 0 END) AS acp_valid,
+        SUM(CASE WHEN latest_waf_active = 0 AND (has_ucp = 1 OR has_acp = 1) THEN 1 ELSE 0 END) AS ucp_or_acp_valid,
         SUM(CASE WHEN latest_waf_active = 0 AND has_llms_txt = 1 THEN 1 ELSE 0 END) AS llms_valid,
         SUM(CASE WHEN latest_waf_active = 0 AND allows_ai_search_bots = 1 THEN 1 ELSE 0 END) AS ai_search_ok
        FROM domains
@@ -493,6 +496,7 @@ export async function queryGlobalBenchmarkStats(db: D1Database): Promise<GlobalB
       apple_pay_valid: number | null;
       ucp_valid: number | null;
       acp_valid: number | null;
+      ucp_or_acp_valid: number | null;
       llms_valid: number | null;
       ai_search_ok: number | null;
     }>();
@@ -506,6 +510,7 @@ export async function queryGlobalBenchmarkStats(db: D1Database): Promise<GlobalB
   const applePayValidCount = row?.apple_pay_valid ?? 0;
   const ucpValidCount = row?.ucp_valid ?? 0;
   const acpValidCount = row?.acp_valid ?? 0;
+  const ucpOrAcpValidCount = row?.ucp_or_acp_valid ?? 0;
   const llmsTxtValidCount = row?.llms_valid ?? 0;
   const aiSearchAllowedCount = row?.ai_search_ok ?? 0;
 
@@ -523,6 +528,8 @@ export async function queryGlobalBenchmarkStats(db: D1Database): Promise<GlobalB
     ucpPct: Math.round((ucpValidCount / denom) * 100),
     acpValidCount,
     acpPct: Math.round((acpValidCount / denom) * 100),
+    ucpOrAcpValidCount,
+    ucpOrAcpPct: Math.round((ucpOrAcpValidCount / denom) * 100),
     llmsTxtValidCount,
     llmsTxtPct: Math.round((llmsTxtValidCount / denom) * 100),
     aiSearchAllowedCount,

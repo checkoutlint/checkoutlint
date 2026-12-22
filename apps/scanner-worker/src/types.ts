@@ -15,5 +15,6 @@ export type WorkerEnv = Env & {
 
 export interface BatchCrawlJob {
   domain: string;
-  mode?: "batch";
+  mode?: "batch" | "monitor";
+  userDomainId?: string;
 }

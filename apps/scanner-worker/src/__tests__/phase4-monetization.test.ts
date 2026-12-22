@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PADDLE_BILLING, type ScanResult } from "@checkoutlint/shared";
+import { getDomainLimitForPlan } from "../handlers/monitor-app.js";
 import { buildSlackAlertPayload, detectRegressions } from "../handlers/monitor-cron.js";
 import { resolvePlanTierFromPaddleEvent, verifyPaddleSignature } from "../handlers/paddle-webhook.js";
 import { decryptAlertDestination, encryptAlertDestination } from "../security/aes-gcm.js";
@@ -238,5 +239,11 @@ describe("Phase 4 Monetization & Regression Watchdog", () => {
       headers: { Cookie: `foo=bar; cl_session=${encodeURIComponent(token)}` },
     });
     expect(extractSessionCookie(req)).toBe(token);
+  });
+
+  it("enforces strict Free Sandbox (1 domain) vs Pro (10) vs Agency (50) domain limits", () => {
+    expect(getDomainLimitForPlan("free_sandbox")).toBe(1);
+    expect(getDomainLimitForPlan("pro_monitor")).toBe(10);
+    expect(getDomainLimitForPlan("agency")).toBe(50);
   });
 });

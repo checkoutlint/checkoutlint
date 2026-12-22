@@ -11,7 +11,7 @@ import {
   Globe,
   Loader2,
   ShieldCheck,
-  Sparkles,
+  Terminal,
 } from "lucide-react";
 
 const CURATED_SAMPLES = [
@@ -149,23 +149,23 @@ export function ScannerHero() {
   return (
     <div className="mx-auto max-w-4xl text-center">
       <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-1 font-mono text-xs text-cyan-300">
-        <Sparkles className="h-3.5 w-3.5" />
-        <span>Open Benchmark · Rubric v{BRAND.rubricVersion} · 100% Passive HTTP</span>
+        <Terminal className="h-3.5 w-3.5" />
+        <span>MIT Open-Source Linter · Rubric v{BRAND.rubricVersion} · 100% Passive HTTP</span>
       </div>
 
       <h1 className="mt-6 text-3xl font-bold tracking-tight text-slate-50 sm:text-5xl sm:leading-[1.12]">
-        Catch Silent Checkout, Wallet &amp;{" "}
+        Catch Silent{" "}
         <span className="bg-gradient-to-r from-cyan-400 to-emerald-400 bg-clip-text text-transparent">
-          Agentic Commerce
+          Apple Pay, Payment CSP
         </span>{" "}
-        Regressions
+        &amp; Checkout Regressions
       </h1>
 
       <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-400 sm:text-lg">
-        One Cloudflare rule or theme deploy can silently disrupt Apple Pay{" "}
+        One Cloudflare redirect rule or theme deploy can silently disrupt Apple Pay{" "}
         <code className="font-mono text-sm text-slate-300">.well-known</code> or Payment CSP and
-        drop Safari express checkout overnight. Audit Apple Pay, CSP, Google UCP, Stripe ACP, and AI
-        shopping bots in 3 seconds — zero checkout JS scripts, CI/CD ready.
+        drop Safari express checkout overnight. Audit Apple Pay, CSP, Schema.org, Google UCP, Stripe
+        ACP, and AI shopping bots in 3 seconds — zero checkout JS scripts, CI/CD ready.
       </p>
 
       {/* Giant Speedtest-class 1-Click Input */}
@@ -185,7 +185,7 @@ export function ScannerHero() {
               value={inputUrl}
               onChange={(e) => setInputUrl(e.target.value)}
               disabled={scanning}
-              placeholder="spanx.com or shop.brand.com"
+              placeholder="Enter storefront domain (e.g. spanx.com)"
               aria-label="Storefront domain or URL"
               className="w-full bg-transparent font-mono text-sm text-slate-50 placeholder:text-slate-500 focus:outline-none sm:text-base"
               autoComplete="off"

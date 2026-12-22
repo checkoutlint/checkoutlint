@@ -7,7 +7,8 @@
  * - `apps/web/src/lib/curated-store.ts` & `middleware.ts` (Tier-1 SEO indexation allowlist)
  *
  * Strict Legal & Policy Guardrails:
- * - ONLY commercial retail, DTC, commerce platforms, and payment infrastructure domains.
+ * - ONLY commercial consumer retail and direct-to-consumer (DTC) storefront domains.
+ * - ZERO B2B SaaS, payment processor marketing sites, or self-hosted utility domains.
  * - ZERO sensitive TLDs (.gov, .mil, .int, .local, .internal).
  * - Public passive signals only; Edge WAF responses stay strictly neutral ("N/A").
  */
@@ -518,7 +519,7 @@ const RAW_CURATED_CATALOG: CuratedSeedItem[] = [
   { domain: "magnatiles.com", platform: "woocommerce", category: "kids-baby", region: "US", tier: 1 },
 
   // =========================================================================
-  // 11. GENERAL RETAIL, COMMERCE PLATFORMS & PAYMENT INFRASTRUCTURE
+  // 11. GENERAL RETAIL & MARKETPLACES
   // =========================================================================
   { domain: "target.com", platform: "custom_headless", category: "general-retail", region: "US", tier: 1 },
   { domain: "walmart.com", platform: "custom_headless", category: "general-retail", region: "US", tier: 1 },
@@ -528,25 +529,6 @@ const RAW_CURATED_CATALOG: CuratedSeedItem[] = [
   { domain: "homedepot.com", platform: "custom_headless", category: "general-retail", region: "US", tier: 1 },
   { domain: "etsy.com", platform: "custom_headless", category: "general-retail", region: "GLOBAL", tier: 1 },
   { domain: "ebay.com", platform: "custom_headless", category: "general-retail", region: "GLOBAL", tier: 1 },
-  { domain: "shopify.com", platform: "shopify", category: "platform", region: "GLOBAL", tier: 1 },
-  { domain: "stripe.com", platform: "stripe_custom", category: "payments", region: "GLOBAL", tier: 1 },
-  { domain: "woocommerce.com", platform: "woocommerce", category: "platform", region: "GLOBAL", tier: 1 },
-  { domain: "bigcommerce.com", platform: "bigcommerce", category: "platform", region: "GLOBAL", tier: 1 },
-  { domain: "squarespace.com", platform: "custom_headless", category: "platform", region: "GLOBAL", tier: 1 },
-  { domain: "wix.com", platform: "custom_headless", category: "platform", region: "GLOBAL", tier: 1 },
-  { domain: "webflow.com", platform: "custom_headless", category: "platform", region: "GLOBAL", tier: 1 },
-  { domain: "paddle.com", platform: "stripe_custom", category: "payments", region: "GLOBAL", tier: 1 },
-  { domain: "adyen.com", platform: "custom_headless", category: "payments", region: "EU", tier: 1 },
-  { domain: "paypal.com", platform: "custom_headless", category: "payments", region: "GLOBAL", tier: 1 },
-  { domain: "klarna.com", platform: "custom_headless", category: "payments", region: "EU", tier: 1 },
-  { domain: "affirm.com", platform: "custom_headless", category: "payments", region: "US", tier: 1 },
-  { domain: "squareup.com", platform: "custom_headless", category: "payments", region: "US", tier: 1 },
-  { domain: "checkout.com", platform: "custom_headless", category: "payments", region: "UK", tier: 1 },
-  { domain: "medusajs.com", platform: "stripe_custom", category: "platform", region: "EU", tier: 1 },
-  { domain: "gumroad.com", platform: "stripe_custom", category: "platform", region: "US", tier: 1 },
-  { domain: "lemonsqueezy.com", platform: "stripe_custom", category: "platform", region: "GLOBAL", tier: 1 },
-  { domain: "polar.sh", platform: "stripe_custom", category: "platform", region: "EU", tier: 1 },
-  { domain: "checkoutlint.dev", platform: "stripe_custom", category: "developer-utility", region: "GLOBAL", tier: 1 },
 ];
 
 const BLOCKED_TLDS = [".gov", ".mil", ".int", ".local", ".internal"];

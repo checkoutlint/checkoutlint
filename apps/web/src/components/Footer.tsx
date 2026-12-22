@@ -67,6 +67,26 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <a
+                  href={BRAND.githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-cyan-400"
+                >
+                  GitHub Repository (MIT)
+                </a>
+              </li>
+              <li>
+                <a
+                  href={BRAND.npmUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-cyan-400"
+                >
+                  npm CLI (checkoutlint)
+                </a>
+              </li>
+              <li>
                 <Link href="/pricing" className="hover:text-cyan-400">
                   Pricing &amp; Pro Monitoring
                 </Link>

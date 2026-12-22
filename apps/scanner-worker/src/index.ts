@@ -26,7 +26,11 @@ import {
   handleAuthLogout,
   handleAuthRegister,
 } from "./handlers/monitor-app.js";
-import { runDueMonitoringChecks } from "./handlers/monitor-cron.js";
+import {
+  enqueueDueUserMonitorJobs,
+  processSingleUserMonitorDomain,
+  runDueMonitoringChecks,
+} from "./handlers/monitor-cron.js";
 import { handlePaddleWebhook } from "./handlers/paddle-webhook.js";
 import { handleOptOutInitiate, handleOptOutVerify } from "./handlers/opt-out.js";
 import { handleGetReport, handleScanRequest } from "./handlers/scan.js";
@@ -308,6 +312,12 @@ export default {
       }
 
       try {
+        if (msg.body?.mode === "monitor" && msg.body.userDomainId) {
+          await processSingleUserMonitorDomain(env, msg.body.userDomainId);
+          msg.ack();
+          continue;
+        }
+
         const result = await runDomainScan(domain, {
           mode: "batch",
           optOutChecker: (host, root) => isDomainOptedOut(env.OPT_OUT_KV, host, root),
@@ -357,17 +367,25 @@ export default {
   async scheduled(controller: ScheduledController, env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       (async () => {
-        if (controller.cron === "0 2 * * *") {
-          const [pruned, monitorSummary] = await Promise.all([
-            pruneExpiredTier2Scans(env.DB),
+        if (controller.cron === "0 */6 * * *") {
+          const [monitorSummary, enqueuedUserMonitors] = await Promise.all([
             runDueMonitoringChecks(env),
+            enqueueDueUserMonitorJobs(env),
           ]);
+          console.log(
+            JSON.stringify({
+              event: "cron_6h_monitor_dispatch",
+              legacyChecked: monitorSummary.checked,
+              legacyAlertsSent: monitorSummary.alertsSent,
+              enqueuedUserMonitors,
+            })
+          );
+        } else if (controller.cron === "0 2 * * *") {
+          const pruned = await pruneExpiredTier2Scans(env.DB);
           console.log(
             JSON.stringify({
               event: "cron_daily_maintenance",
               prunedTier2Scans: pruned,
-              monitorChecked: monitorSummary.checked,
-              monitorAlertsSent: monitorSummary.alertsSent,
             })
           );
         } else if (controller.cron === "0 4 * * 1") {

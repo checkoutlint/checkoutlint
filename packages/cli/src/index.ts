@@ -379,7 +379,7 @@ export function getHelpText(): string {
     ``,
     `Examples:`,
     `  npx ${BRAND.cliPackage} check allbirds.com`,
-    `  npx ${BRAND.cliPackage} check shopify.com --min-track-a 75 --markdown`,
+    `  npx ${BRAND.cliPackage} check spanx.com --min-track-a 75 --markdown`,
     `  npx ${BRAND.cliPackage} prompt allbirds.com`,
   ].join("\n");
 }

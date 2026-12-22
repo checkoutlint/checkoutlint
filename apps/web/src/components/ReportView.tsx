@@ -421,6 +421,30 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
         )}
       </div>
 
+      {/* Non-Storefront / External Checkout Origin Context Banner */}
+      {!scan.wafActive &&
+        scan.signals.detectedPlatform === "unknown" &&
+        scan.signals.detectedWallets.length === 0 &&
+        !scan.signals.protocols.applePayDomainVerified &&
+        !scan.signals.schemaOrg.hasProduct && (
+          <div className="mt-6 flex items-start gap-3 rounded-xl border border-slate-700/80 bg-slate-900/70 px-4 py-3.5 text-xs text-slate-300">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
+            <p className="leading-relaxed">
+              <strong className="text-slate-100">
+                Non-Storefront or Hosted-Subdomain Checkout Context:
+              </strong>{" "}
+              No consumer storefront platform, client-side wallet SDK, Product JSON-LD, or Apple Pay
+              verification file was observed on{" "}
+              <code className="font-mono text-slate-200">{scan.hostname}</code>. Track A evaluates
+              storefront checkout origins directly—B2B SaaS marketing sites or headless stores that
+              delegate checkout to a separate subdomain (e.g.{" "}
+              <code className="font-mono text-slate-200">checkout.{scan.hostname}</code> or{" "}
+              <code className="font-mono text-slate-200">shop.app</code>) naturally score lower on
+              Track A.
+            </p>
+          </div>
+        )}
+
       {/* Special State: Edge WAF Neutrality (N/A — NEVER red F!) */}
       {scan.wafActive ? (
         <div className="mt-6 rounded-2xl border border-indigo-500/35 bg-indigo-500/5 p-6 sm:p-8">

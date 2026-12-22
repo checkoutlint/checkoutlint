@@ -28,7 +28,7 @@ export async function GET(request: Request): Promise<Response> {
         avgTrackB: liveStats.avgTrackB,
         applePayPct: liveStats.applePayPct,
         aiSearchPct: liveStats.aiSearchPct,
-        ucpOrAcpPct: Math.min(100, liveStats.ucpPct + liveStats.acpPct),
+        ucpOrAcpPct: liveStats.ucpOrAcpPct ?? Math.min(100, liveStats.ucpPct + liveStats.acpPct),
         llmsTxtPct: liveStats.llmsTxtPct,
       }
     : {

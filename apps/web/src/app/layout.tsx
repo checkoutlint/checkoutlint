@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     url: BRAND.origin,
     title: `${BRAND.name} — Public Checkout & Agentic Commerce Protocol Linter`,
     description:
-      "Test Apple Pay .well-known, Checkout CSP, Schema.org, Google UCP, Stripe ACP, A2A v1.0, and AI shopping bots in one passive 6-second scan.",
+      "Test Apple Pay .well-known, Checkout CSP, Schema.org, Google UCP, Stripe ACP, A2A v1.0, and AI shopping bots in one passive 3-second scan.",
     images: [
       {
         url: `${BRAND.origin}/og-default.png`,

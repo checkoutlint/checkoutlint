@@ -8,7 +8,7 @@ import { ArrowRight, Bell, CheckCircle2, Lock, ShieldCheck } from "lucide-react"
 const PLAN_LABELS: Record<string, string> = {
   pro: "Pro Monitor ($29/mo · up to 10 domains)",
   agency: "Agency ($99/mo · up to 50 domains)",
-  free: "Free Sandbox (up to 2 monitored domains)",
+  free: "Free Sandbox (1 manual monitored domain)",
 };
 
 function LoginFormInner() {
@@ -67,24 +67,24 @@ function LoginFormInner() {
             Catch Safari Apple Pay &amp; protocol regressions before revenue drops.
           </h1>
           <p className="text-sm leading-relaxed text-zinc-400">
-            Zero checkout JS scripts and no $20K/yr enterprise RUM contract. Monitor storefronts on a
-            daily or 6-hour passive schedule, run instant diff checks, and route encrypted Slack or
-            JSON webhook alerts whenever Apple Pay verification, Payment CSP, Google UCP, Stripe ACP,
-            or live AI search-crawler policies shift unexpectedly.
+            Zero checkout JS scripts and zero GitHub repo access required. Monitor storefronts on an
+            automated daily or 6-hour passive edge schedule, inspect longitudinal score diffs, and
+            route encrypted Slack or JSON webhook alerts whenever Apple Pay verification, Payment
+            CSP, Google UCP, Stripe ACP, or live AI search-crawler policies shift unexpectedly.
           </p>
 
           {requestedPlan && PLAN_LABELS[requestedPlan] && (
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-200">
               <strong className="text-emerald-300">Selected plan:</strong> {PLAN_LABELS[requestedPlan]}.
-              Create your free workspace now (includes 2 monitored domains immediately) and upgrade anytime
-              via Paddle Billing once live checkout activates.
+              Create your workspace now and activate instant live checkout via Paddle Billing inside{" "}
+              <code className="text-emerald-100">/app</code>.
             </div>
           )}
 
           <ul className="space-y-3 text-sm text-zinc-300">
             <li className="flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-              <span>Instant Free Sandbox workspace — monitor up to 2 domains at $0 with live passive diffs.</span>
+              <span>Instant Free Sandbox workspace — test 1 storefront at $0 with manual Check Now diffs.</span>
             </li>
             <li className="flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />

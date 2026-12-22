@@ -1,5 +1,4 @@
 // CheckoutLint Scanner Worker — Cloudflare Workers Production Config
-// Account: Souhailalawni82@gmail.com (2dfa4e12be14e3658cae0f37c41e12da)
 // Run `npm --workspace=@checkoutlint/scanner-worker run cf-typegen` after binding edits.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -76,7 +75,7 @@
         "type": "ratelimit",
         "namespace_id": "1001",
         "simple": {
-          "limit": 6,
+          "limit": 15,
           "period": 60
         }
       }
@@ -84,6 +83,7 @@
   },
   "triggers": {
     "crons": [
+      "0 */6 * * *",
       "0 2 * * *",
       "0 4 * * 1"
     ]

@@ -229,7 +229,12 @@ function MonitorAppInner() {
         });
         return;
       }
-      const opened = openWhiteLabelAuditReport(bundle.latestScan, agencyBrandName);
+      const isAgencyTier = user?.planTier === "agency" || user?.planTier === "agency_scale";
+      const opened = openWhiteLabelAuditReport(
+        bundle.latestScan,
+        isAgencyTier ? agencyBrandName : undefined,
+        { whiteLabel: isAgencyTier }
+      );
       if (!opened) {
         setNotice({
           kind: "err",
@@ -440,6 +445,8 @@ function MonitorAppInner() {
   }
 
   const atLimit = domains.length >= user.domainLimit;
+  const isFreePlan = user.planTier === "free_sandbox";
+  const isAgencyPlan = user.planTier === "agency" || user.planTier === "agency_scale";
   const proProd = PADDLE_BILLING.products.pro_monitor;
   const agencyProd = PADDLE_BILLING.products.agency;
 
@@ -651,29 +658,48 @@ function MonitorAppInner() {
             </label>
             <select
               id="add-cadence"
-              value={cadence}
+              value={isFreePlan ? "daily" : cadence}
               onChange={(e) => setCadence(e.target.value as "daily" | "6h")}
-              disabled={atLimit || submitting}
+              disabled={atLimit || submitting || isFreePlan}
               className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500 disabled:opacity-50"
             >
-              <option value="daily">Daily</option>
-              <option value="6h" disabled={user.planTier === "free_sandbox"}>
-                6 Hours {user.planTier === "free_sandbox" ? "(Pro)" : ""}
-              </option>
+              {isFreePlan ? (
+                <option value="daily">Manual only (Free)</option>
+              ) : (
+                <>
+                  <option value="daily">Daily (Automated)</option>
+                  <option value="6h">Every 6 Hours</option>
+                </>
+              )}
             </select>
           </div>
 
           <div className="md:col-span-4">
             <label htmlFor="add-webhook" className="mb-1 block text-[11px] font-medium text-zinc-400">
-              Slack or JSON Webhook URL <span className="text-zinc-500">(optional)</span>
+              Slack or JSON Webhook URL{" "}
+              {isFreePlan ? (
+                <button
+                  type="button"
+                  onClick={() => setShowUpgradePanel(true)}
+                  className="text-cyan-400 underline hover:text-cyan-300"
+                >
+                  (Pro / Agency)
+                </button>
+              ) : (
+                <span className="text-zinc-500">(optional)</span>
+              )}
             </label>
             <input
               id="add-webhook"
               type="url"
-              disabled={atLimit || submitting}
-              value={webhookUrl}
+              disabled={atLimit || submitting || isFreePlan}
+              value={isFreePlan ? "" : webhookUrl}
               onChange={(e) => setWebhookUrl(e.target.value)}
-              placeholder="https://hooks.slack.com/services/..."
+              placeholder={
+                isFreePlan
+                  ? "Upgrade to Pro ($29/mo) for automated Slack & webhook alerts"
+                  : "https://hooks.slack.com/services/..."
+              }
               className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder-zinc-500 outline-none focus:border-indigo-500 disabled:opacity-50"
             />
           </div>
@@ -718,17 +744,27 @@ function MonitorAppInner() {
               className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400"
             >
               <Building2 className="h-3.5 w-3.5 text-cyan-400" />
-              <span>PDF Prepared By:</span>
+              <span>White-Label PDF Brand:</span>
             </label>
-            <input
-              id="agency-brand-input"
-              type="text"
-              maxLength={60}
-              value={agencyBrandName}
-              onChange={(e) => handleAgencyBrandChange(e.target.value)}
-              placeholder="Your Agency Name (White-Label)"
-              className="w-56 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs text-white placeholder-zinc-500 outline-none focus:border-cyan-500"
-            />
+            {isAgencyPlan ? (
+              <input
+                id="agency-brand-input"
+                type="text"
+                maxLength={60}
+                value={agencyBrandName}
+                onChange={(e) => handleAgencyBrandChange(e.target.value)}
+                placeholder="Your Agency Name (Unbranded PDF)"
+                className="w-60 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs text-white placeholder-zinc-500 outline-none focus:border-cyan-500"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowUpgradePanel(true)}
+                className="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-[11px] text-cyan-300 hover:border-cyan-500/60"
+              >
+                Unbranded Agency PDFs ($99/mo) →
+              </button>
+            )}
           </div>
         </div>
 
@@ -765,7 +801,11 @@ function MonitorAppInner() {
                           {item.domain}
                         </Link>
                         <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[11px] text-zinc-400">
-                          {item.cadence === "6h" ? "Every 6h" : "Daily"}
+                          {item.cadence === "manual" || isFreePlan
+                            ? "Manual only"
+                            : item.cadence === "6h"
+                              ? "Every 6h"
+                              : "Daily"}
                         </span>
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] ${
@@ -835,7 +875,11 @@ function MonitorAppInner() {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
                       >
                         <FileText className="h-3.5 w-3.5" />
-                        {exportingPdfId === item.id ? "Preparing..." : "Client PDF"}
+                        {exportingPdfId === item.id
+                          ? "Preparing..."
+                          : isAgencyPlan
+                            ? "White-Label PDF"
+                            : "Audit PDF"}
                       </button>
 
                       {item.hasAlertWebhook && (

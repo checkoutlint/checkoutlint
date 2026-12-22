@@ -7,7 +7,7 @@
 
 **Catch silent Apple Pay `.well-known`, Payment CSP, and agentic commerce regressions in 3 seconds + CI/CD — zero checkout JS scripts, open Rubric `v2026.4`.**
 
-Live Scanner: **[https://checkoutlint.dev](https://checkoutlint.dev)** · Live Index (471 Brands): **[`/leaderboard`](https://checkoutlint.dev/leaderboard)** · Pro Monitor: **[`/pricing`](https://checkoutlint.dev/pricing)** · npm CLI: **[`npx checkoutlint`](https://www.npmjs.com/package/checkoutlint)**
+Live Scanner: **[https://checkoutlint.dev](https://checkoutlint.dev)** · Live Index (452 Storefronts): **[`/leaderboard`](https://checkoutlint.dev/leaderboard)** · Pro Monitor: **[`/pricing`](https://checkoutlint.dev/pricing)** · npm CLI: **[`npx checkoutlint`](https://www.npmjs.com/package/checkoutlint)**
 
 ![CheckoutLint State of Web Checkouts & Agentic Commerce — Global Benchmark](./docs/launch-assets/checkoutlint-470-brands-benchmark-2026.png)
 
@@ -22,21 +22,21 @@ CheckoutLint audits both today's revenue-critical checkout stack and tomorrow's 
 1. **Track A — Live Checkout & Digital Wallet Hygiene (`65%` weight):** Apple Pay `/.well-known/apple-developer-merchantid-domain-association` (direct HTTP 200, zero redirects, hex-JSON payload, apex/`www` parity), HTTPS/TLS/HSTS, Payment-Safe `Content-Security-Policy`, `Permissions-Policy: payment`, Schema.org `Offer` / `MerchantReturnPolicy` / `OfferShippingDetails`, and SSR storefront health.
 2. **Track B — Cross-Protocol Agentic Commerce & AI Crawler Governance (`35%` weight):** Google **UCP / AP2** (`/.well-known/ucp`), OpenAI & Stripe **ACP** (`/.well-known/acp.json`), **A2A v1.0** (`/.well-known/agent-card.json`), **MCP / WebMCP**, **RFC 9421 Web Bot Auth**, **RFC 9309 Two-Bucket AI Shopping Crawlers** (7 live shopping bots scored; blocking model training bots incurs **0 penalty**), **`/llms.txt`**, Cloudflare **`Content-Signal`**, **RSL 1.0**, and W3C **`tdmrep.json`**.
 
-### Live Empirical Global Benchmark (471 Curated Global Brands, Dec 2026)
+### Live Empirical Global Benchmark (452 Curated Consumer Storefronts, Dec 2026)
 
-Auditing **471** major commercial storefronts under open Rubric `v2026.4` ([live leaderboard](https://checkoutlint.dev/leaderboard) · [Shopify cohort](https://checkoutlint.dev/leaderboard/shopify) · [open CC-BY-4.0 dataset](https://checkoutlint.dev/reports/state-of-agentic-commerce-2027) · [comparisons](https://checkoutlint.dev/compare)):
+Auditing **452** consumer retail & DTC storefronts under open Rubric `v2026.4` ([live leaderboard](https://checkoutlint.dev/leaderboard) · [Shopify cohort](https://checkoutlint.dev/leaderboard/shopify) · [open CC-BY-4.0 dataset](https://checkoutlint.dev/reports/state-of-agentic-commerce-2027) · [comparisons](https://checkoutlint.dev/compare)):
 
-| Metric | Live Observed Result (`2026-12-20`) |
+| Metric | Live Observed Result (`2026-12-22`) |
 | :--- | :---: |
-| **Total Curated Brands Audited** | **471** (**375** evaluated `79.6%` · **96** Edge WAF `N/A`) |
-| **Edge WAF Active (`N/A` — Never Scored `F`)** | **20.4%** (96 / 471) — zero bypass attempts |
-| **Average Combined Score (Evaluated)** | **62.6 / 100** (`Track A: 69.5` · `Track B: 49.8`) |
-| **Apple Pay `.well-known` Valid (Zero Redirects)** | **70%** (264 / 375 evaluated — **30% gap**) |
-| **Google UCP (`/.well-known/ucp`) Live** | **58%** (219 / 375 evaluated) |
-| **OpenAI / Stripe ACP (`/.well-known/acp.json`) Live** | **0%** (0 / 375 evaluated) |
-| **`/llms.txt` Structured Directory Valid** | **18%** (68 / 375 evaluated) |
-| **AI Search Crawlers Allowed (`robots.txt`)** | **99%** (372 / 375 evaluated) |
-| **Top Overall Consumer Storefront** | **[`spanx.com`](https://checkoutlint.dev/report/spanx.com) — `A- (85/100)`** (`Track A: 94`, `Track B: 68`) |
+| **Total Consumer Storefronts Audited** | **452** (**357** evaluated `79.0%` · **95** Edge WAF `N/A`) |
+| **Edge WAF Active (`N/A` — Never Scored `F`)** | **21.0%** (95 / 452) — zero bypass attempts |
+| **Average Combined Score (Evaluated)** | **63.1 / 100** (`Track A: 70.1` · `Track B: 50.0`) |
+| **Apple Pay `.well-known` Valid (Zero Redirects)** | **73%** (262 / 357 evaluated — **27% gap / hosted subdomain**) |
+| **Google UCP (`/.well-known/ucp`) Live** | **61%** (217 / 357 evaluated) |
+| **OpenAI / Stripe ACP (`/.well-known/acp.json`) Live** | **0%** (0 / 357 evaluated) |
+| **`/llms.txt` Structured Directory Valid** | **16%** (57 / 357 evaluated) |
+| **AI Search Crawlers Allowed (`robots.txt`)** | **99%** (354 / 357 evaluated) |
+| **Top Consumer Storefronts** | **[`spanx.com`](https://checkoutlint.dev/report/spanx.com) (`A- · 85`)**, **[`awaytravel.com`](https://checkoutlint.dev/report/awaytravel.com) (`B+ · 84`)**, **[`fablepets.com`](https://checkoutlint.dev/report/fablepets.com) (`B+ · 83`)** |
 
 ---
 
@@ -127,7 +127,7 @@ apps/web/                 # Next.js App Router (vinext on Cloudflare Workers), S
 ```bash
 npm install
 npm run lint:legal   # Defamation-safe copy guardrail
-npm test             # 26 unit & security tests (SSRF, rubric SSOT, hydration, Turnstile, SVG XSS, Paddle HMAC, AES-GCM, PBKDF2 auth, CLI)
+npm test             # 27 unit & security tests (SSRF, rubric SSOT, hydration, Turnstile, SVG XSS, Paddle HMAC, AES-GCM, PBKDF2 auth, plan gating, CLI)
 npm run typecheck    # Strict TypeScript across all 5 packages
 npm run build        # Build CLI + Next.js web app
 npm run dev:web      # Local web app at http://localhost:3000

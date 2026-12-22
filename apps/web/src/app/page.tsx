@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@checkoutlint/shared";
-import { fetchLiveLeaderboardFromScanner } from "@/lib/cf-bridge";
+import { fetchLiveLeaderboardFromScanner, fetchLiveStatsFromScanner } from "@/lib/cf-bridge";
 import { CURATED_LEADERBOARD_ENTRIES } from "@/lib/curated-store";
 import { ScannerHero } from "@/components/ScannerHero";
 import { ArrowRight, Bell, Bot, CheckCircle2, CreditCard, HelpCircle, Scale, ShieldCheck, Terminal, Zap } from "lucide-react";
@@ -15,32 +15,36 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const liveRows = await fetchLiveLeaderboardFromScanner();
+  const [liveStats, liveRows] = await Promise.all([
+    fetchLiveStatsFromScanner(),
+    fetchLiveLeaderboardFromScanner(),
+  ]);
   const entries = liveRows && liveRows.length >= 5 ? liveRows : CURATED_LEADERBOARD_ENTRIES;
   const evaluated = entries.filter((e) => !e.wafActive);
   const total = evaluated.length || 1;
-  const stats = {
-    applePayPct: Math.round((evaluated.filter((e) => e.hasApplePay).length / total) * 100),
-    aiSearchPct: Math.round((evaluated.filter((e) => e.allowsAiSearchBots).length / total) * 100),
-    ucpOrAcpPct: Math.round((evaluated.filter((e) => e.hasUcp || e.hasAcp).length / total) * 100),
-    llmsTxtPct: Math.round((evaluated.filter((e) => e.hasLlmsTxt).length / total) * 100),
-  };
+  const stats = liveStats
+    ? {
+        applePayPct: liveStats.applePayPct,
+        aiSearchPct: liveStats.aiSearchPct,
+        ucpOrAcpPct:
+          liveStats.ucpOrAcpPct ?? Math.min(100, liveStats.ucpPct + liveStats.acpPct),
+        llmsTxtPct: liveStats.llmsTxtPct,
+      }
+    : {
+        applePayPct: Math.round((evaluated.filter((e) => e.hasApplePay).length / total) * 100),
+        aiSearchPct: Math.round((evaluated.filter((e) => e.allowsAiSearchBots).length / total) * 100),
+        ucpOrAcpPct: Math.round((evaluated.filter((e) => e.hasUcp || e.hasAcp).length / total) * 100),
+        llmsTxtPct: Math.round((evaluated.filter((e) => e.hasLlmsTxt).length / total) * 100),
+      };
 
   const webAppJsonLd = {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "OnlineStore",
+        "@type": "Organization",
         name: BRAND.name,
+        legalName: BRAND.legalEntity.name,
         url: BRAND.origin,
-        hasMerchantReturnPolicy: {
-          "@type": "MerchantReturnPolicy",
-          applicableCountry: "US",
-          returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
-          merchantReturnDays: BRAND.legalEntity.refundWindowDays,
-          returnFees: "https://schema.org/FreeReturn",
-          url: `${BRAND.origin}/terms#refund-policy`,
-        },
       },
       {
         "@type": "WebSite",
@@ -315,7 +319,7 @@ export default async function HomePage() {
                 <span className="font-mono text-lg font-bold text-slate-50">$0</span>
               </div>
               <p className="mt-1.5 text-xs text-slate-400">
-                1-click scanner, all fixes, CLI/MCP, plus 2 sandbox monitored domains.
+                1-click scanner, all fixes, MIT CLI/MCP, plus 1 manual sandbox domain.
               </p>
               <ul className="mt-3 space-y-1.5 text-xs text-slate-300">
                 <li className="flex items-center gap-1.5">
@@ -335,7 +339,7 @@ export default async function HomePage() {
                 <span className="font-mono text-lg font-bold text-slate-50">$29<span className="text-xs font-normal text-slate-400">/mo</span></span>
               </div>
               <p className="mt-1.5 text-xs text-slate-300">
-                Daily regression watchdog for DTC teams up to 10 storefronts.
+                Automated 6h/daily out-of-band watchdog for up to 10 storefronts.
               </p>
               <ul className="mt-3 space-y-1.5 text-xs text-slate-200">
                 <li className="flex items-center gap-1.5">
@@ -344,7 +348,7 @@ export default async function HomePage() {
                 </li>
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-cyan-400" />
-                  Apple Pay, UCP &amp; robots.txt diff alerts
+                  Apple Pay, CSP, UCP &amp; robots.txt diff alerts
                 </li>
               </ul>
             </div>
@@ -355,16 +359,16 @@ export default async function HomePage() {
                 <span className="font-mono text-lg font-bold text-slate-50">$99<span className="text-xs font-normal text-slate-400">/mo</span></span>
               </div>
               <p className="mt-1.5 text-xs text-slate-400">
-                6-hour watchdog cadence across 50+ client domains with portfolio exports.
+                6-hour watchdog across 50 client storefronts with true White-Label PDFs.
               </p>
               <ul className="mt-3 space-y-1.5 text-xs text-slate-300">
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  50 domains (or 150 at $199/mo)
+                  50 client domains · 6h automated cadence
                 </li>
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  12-month history &amp; priority support
+                  Unbranded Agency PDF audits &amp; priority support
                 </li>
               </ul>
             </div>

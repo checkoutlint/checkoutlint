@@ -53,7 +53,7 @@ export function getDomainLimitForPlan(planTier: string): number {
     case "agency_scale":
       return 150;
     default:
-      return 2; // Free Sandbox
+      return 1; // Free Sandbox (1 manual check domain)
   }
 }
 
@@ -322,18 +322,29 @@ export async function handleAppAddDomain(request: Request, env: WorkerEnv): Prom
     return Response.json(
       {
         error: "PLAN_LIMIT_REACHED",
-        message: `Your current plan supports up to ${limit} monitored domains. Upgrade to Pro Monitor (10 domains) or Agency (50 domains) for higher limits.`,
+        message: `Your current plan supports up to ${limit} monitored ${limit === 1 ? "domain" : "domains"}. Upgrade to Pro Monitor (10 domains) or Agency (50 domains) for higher limits.`,
       },
       { status: 403 }
     );
   }
 
-  const cadence = body.cadence === "6h" && user.plan_tier !== "free_sandbox" ? "6h" : "daily";
+  const isFreePlan = user.plan_tier === "free_sandbox";
+  const cadence = isFreePlan ? "manual" : body.cadence === "6h" ? "6h" : "daily";
   let alertChannel: "none" | "slack" | "webhook" = "none";
   let encryptedWebhook: string | null = null;
   const rawWebhook = (body.alertWebhookUrl ?? "").trim();
 
   if (rawWebhook) {
+    if (isFreePlan) {
+      return Response.json(
+        {
+          error: "UPGRADE_REQUIRED",
+          message:
+            "Automated Slack & JSON webhook alerts require Pro Monitor ($29/mo) or Agency ($99/mo). Leave webhook blank to use the 1-domain manual sandbox.",
+        },
+        { status: 403 }
+      );
+    }
     if (!isSafeWebhookUrl(rawWebhook)) {
       return Response.json(
         {
@@ -466,7 +477,12 @@ export async function handleAppCheckDomain(
 
   let alertDelivered = false;
   const encKey = env.ALERT_ENCRYPTION_KEY ?? env.RATE_LIMIT_MASTER_SECRET;
-  if (regressions.length > 0 && row.alert_webhook_encrypted && encKey) {
+  if (
+    user.plan_tier !== "free_sandbox" &&
+    regressions.length > 0 &&
+    row.alert_webhook_encrypted &&
+    encKey
+  ) {
     try {
       const dest = await decryptAlertDestination(row.alert_webhook_encrypted, encKey);
       if (isSafeWebhookUrl(dest)) {
@@ -563,6 +579,15 @@ export async function handleAppTestAlert(
 
   if (!row) {
     return Response.json({ error: "NOT_FOUND", message: "Monitored domain not found." }, { status: 404 });
+  }
+  if (user.plan_tier === "free_sandbox") {
+    return Response.json(
+      {
+        error: "UPGRADE_REQUIRED",
+        message: "Automated Slack & JSON webhook alerts require Pro Monitor ($29/mo) or Agency ($99/mo).",
+      },
+      { status: 403 }
+    );
   }
   const encKey = env.ALERT_ENCRYPTION_KEY ?? env.RATE_LIMIT_MASTER_SECRET;
   if (!row.alert_webhook_encrypted || !encKey) {
