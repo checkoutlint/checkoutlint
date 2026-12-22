@@ -1,6 +1,7 @@
 # CheckoutLint
 
 [![npm version](https://img.shields.io/npm/v/checkoutlint.svg?color=06B6D4)](https://www.npmjs.com/package/checkoutlint)
+[![GitHub Marketplace](https://img.shields.io/badge/Marketplace-CheckoutLint%20Readiness%20Gate-2563EB?logo=github)](https://github.com/marketplace/actions/checkoutlint-readiness-gate)
 [![CheckoutLint CI](https://github.com/checkoutlint/checkoutlint/actions/workflows/ci.yml/badge.svg)](https://github.com/checkoutlint/checkoutlint/actions/workflows/ci.yml)
 [![Spanx Live Readiness](https://checkoutlint.dev/api/badge/spanx.com.svg)](https://checkoutlint.dev/report/spanx.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](./LICENSE)

@@ -230,7 +230,7 @@ Free forever public scanner, MIT CLI (`npx checkoutlint`), GitHub Action, read-o
 | Directory | URL | Status / Target Window |
 | :--- | :--- | :--- |
 | **Awesome Cloudflare** | `https://github.com/irazasyed/awesome-cloudflare/pull/114` | PR #114 Opened ✅ |
-| **GitHub Marketplace (Action)** | `https://github.com/checkoutlint/checkoutlint` | Publish Dec 26–30 |
+| **GitHub Marketplace (Action)** | `https://github.com/marketplace/actions/checkoutlint-readiness-gate` | **LIVE (`v0.2.0`)** ✅ |
 | **Hacker News (Show HN)** | `https://news.ycombinator.com/submit` | **Wed, Jan 6, 2027 @ 14:00 UTC** |
 | **Product Hunt** | `https://www.producthunt.com/posts/new` | Mid-Jan 2027 (post-Show HN) |
 | **DevHunt** | `https://devhunt.org/` | Mid-Jan 2027 |
