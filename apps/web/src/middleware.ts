@@ -56,6 +56,22 @@ function isEdgeCacheablePage(pathname: string, method: string): boolean {
   return EDGE_CACHEABLE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`) || pathname.startsWith(prefix));
 }
 
+const PERMISSIONS_POLICY =
+  'payment=(self "https://buy.paddle.com" "https://checkout.paddle.com" "https://pay.google.com"), camera=(), microphone=(), geolocation=()';
+
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.paddle.com https://pay.google.com https://applepay.cdn-apple.com https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline' https://*.paddle.com",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data: https:",
+  "connect-src 'self' https://api.checkoutlint.dev https://*.paddle.com https://pay.google.com https://challenges.cloudflare.com",
+  "frame-src 'self' https://*.paddle.com https://pay.google.com https://challenges.cloudflare.com",
+  "base-uri 'self'",
+  "form-action 'self' https://*.paddle.com",
+  "frame-ancestors 'none'",
+].join("; ");
+
 export function middleware(req: NextRequest) {
   const host = (req.headers.get("host") ?? req.nextUrl.hostname).toLowerCase().replace(/:\d+$/, "");
   const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
@@ -116,7 +132,8 @@ export function middleware(req: NextRequest) {
       res.headers.set("CDN-Cache-Control", "public, max-age=600, stale-while-revalidate=1800");
     }
     res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
-    res.headers.set("Permissions-Policy", "payment=(self), camera=(), microphone=(), geolocation=()");
+    res.headers.set("Permissions-Policy", PERMISSIONS_POLICY);
+    res.headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
     return res;
   }
 
@@ -135,7 +152,8 @@ export function middleware(req: NextRequest) {
     res.headers.set("CDN-Cache-Control", "public, max-age=300, stale-while-revalidate=900");
   }
   res.headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
-  res.headers.set("Permissions-Policy", "payment=(self), camera=(), microphone=(), geolocation=()");
+  res.headers.set("Permissions-Policy", PERMISSIONS_POLICY);
+  res.headers.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
   return res;
 }
 

@@ -1,14 +1,12 @@
-{
-  "rules": [
-    {
-      "location": "/",
-      "tdm-reservation": 0,
-      "tdm-policy": "https://checkoutlint.dev/terms"
-    },
-    {
-      "location": "/api/",
-      "tdm-reservation": 1,
-      "tdm-policy": "https://checkoutlint.dev/api-docs"
-    }
-  ]
-}
+[
+  {
+    "location": "/",
+    "tdm-reservation": 0,
+    "tdm-policy": "https://checkoutlint.dev/terms"
+  },
+  {
+    "location": "/api/",
+    "tdm-reservation": 1,
+    "tdm-policy": "https://checkoutlint.dev/api-docs"
+  }
+]

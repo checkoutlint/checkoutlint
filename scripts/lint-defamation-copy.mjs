@@ -44,7 +44,10 @@ function walk(dir) {
       // Strip single-line & block comments so engineering notes don't false-trigger; check string literals
       const stringMatches = content.match(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g) ?? [];
       for (const literal of stringMatches) {
-        const lower = literal.toLowerCase();
+        // Ignore literal W3C Content-Security-Policy directive keywords ('unsafe-inline', 'unsafe-eval')
+        const lower = literal
+          .toLowerCase()
+          .replace(/'unsafe-(inline|eval|hashes)'/g, "");
         for (const banned of BANNED_WORDS) {
           const re = new RegExp(`\\b${banned.replace(/\s+/g, "\\s+")}\\b`, "i");
           if (re.test(lower)) {

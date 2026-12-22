@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "@checkoutlint/shared";
 import { fetchLiveLeaderboardFromScanner } from "@/lib/cf-bridge";
@@ -6,6 +7,12 @@ import { ScannerHero } from "@/components/ScannerHero";
 import { ArrowRight, Bell, Bot, CheckCircle2, CreditCard, HelpCircle, Scale, ShieldCheck, Terminal, Zap } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: `${BRAND.origin}/`,
+  },
+};
 
 export default async function HomePage() {
   const liveRows = await fetchLiveLeaderboardFromScanner();
@@ -23,7 +30,20 @@ export default async function HomePage() {
     "@context": "https://schema.org",
     "@graph": [
       {
-        "@type": "Organization",
+        "@type": "OnlineStore",
+        name: BRAND.name,
+        url: BRAND.origin,
+        hasMerchantReturnPolicy: {
+          "@type": "MerchantReturnPolicy",
+          applicableCountry: "US",
+          returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+          merchantReturnDays: BRAND.legalEntity.refundWindowDays,
+          returnFees: "https://schema.org/FreeReturn",
+          url: `${BRAND.origin}/terms#refund-policy`,
+        },
+      },
+      {
+        "@type": "WebSite",
         name: BRAND.name,
         url: BRAND.origin,
       },
@@ -33,11 +53,22 @@ export default async function HomePage() {
         url: BRAND.origin,
         applicationCategory: "DeveloperApplication",
         operatingSystem: "Any",
-        offers: {
-          "@type": "Offer",
-          price: "0",
-          priceCurrency: "USD",
-        },
+        offers: [
+          {
+            "@type": "Offer",
+            name: "Free Public Scanner",
+            price: "0",
+            priceCurrency: "USD",
+            availability: "https://schema.org/InStock",
+          },
+          {
+            "@type": "Offer",
+            name: "Pro Monitor",
+            price: "29.00",
+            priceCurrency: "USD",
+            availability: "https://schema.org/InStock",
+          },
+        ],
         description: BRAND.tagline,
       },
     ],
