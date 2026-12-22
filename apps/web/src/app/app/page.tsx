@@ -3,15 +3,19 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PADDLE_BILLING, type BillingInterval, type PaidMonitorPlanTier } from "@checkoutlint/shared";
+import { PADDLE_BILLING, type BillingInterval, type PaidMonitorPlanTier, type ScanResult } from "@checkoutlint/shared";
 import { openPaddlePlanCheckout } from "@/lib/paddle-client";
+import { openWhiteLabelAuditReport } from "@/lib/white-label-pdf";
 import {
   Activity,
   ArrowRight,
   Bell,
+  Building2,
   CheckCircle2,
+  Clock,
   CreditCard,
   ExternalLink,
+  FileText,
   Lock,
   LogOut,
   Plus,
@@ -46,6 +50,19 @@ interface MonitoredDomain {
   lastDiffSummary: string | null;
   lastCheckedAt: string | null;
   createdAt: string;
+}
+
+interface DomainHistoryPoint {
+  id: string;
+  scanMode: string;
+  rubricVersion: string;
+  combinedScore: number | null;
+  trackAScore: number | null;
+  trackBScore: number | null;
+  grade: string;
+  wafActive: boolean;
+  scoreDelta: number | null;
+  scannedAt: string;
 }
 
 function formatPlanName(tier: string): string {
@@ -96,6 +113,13 @@ function MonitorAppInner() {
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [testingId, setTestingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [expandedHistoryId, setExpandedHistoryId] = useState<string | null>(null);
+  const [historyLoadingId, setHistoryLoadingId] = useState<string | null>(null);
+  const [exportingPdfId, setExportingPdfId] = useState<string | null>(null);
+  const [agencyBrandName, setAgencyBrandName] = useState<string>("");
+  const [historyByDomainId, setHistoryByDomainId] = useState<
+    Record<string, { history: DomainHistoryPoint[]; latestScan: ScanResult | null }>
+  >({});
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(
     upgradedFlag
       ? {
@@ -135,7 +159,92 @@ function MonitorAppInner() {
 
   useEffect(() => {
     void loadWorkspace();
+    try {
+      const saved = window.localStorage.getItem("checkoutlint_agency_brand");
+      if (saved) setAgencyBrandName(saved);
+    } catch {
+      // ignore storage restrictions
+    }
   }, [loadWorkspace]);
+
+  const handleAgencyBrandChange = (val: string) => {
+    setAgencyBrandName(val);
+    try {
+      window.localStorage.setItem("checkoutlint_agency_brand", val);
+    } catch {
+      // ignore
+    }
+  };
+
+  const fetchDomainHistory = async (domainId: string) => {
+    const res = await fetch(`/api/v1/app/domains/${encodeURIComponent(domainId)}/history`, {
+      cache: "no-store",
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      history?: DomainHistoryPoint[];
+      latestScan?: ScanResult | null;
+      message?: string;
+    };
+    if (!res.ok || !data.ok) {
+      throw new Error(data.message ?? "Unable to load scan history.");
+    }
+    const bundle = {
+      history: data.history ?? [],
+      latestScan: data.latestScan ?? null,
+    };
+    setHistoryByDomainId((prev) => ({ ...prev, [domainId]: bundle }));
+    return bundle;
+  };
+
+  const handleToggleHistory = async (item: MonitoredDomain) => {
+    if (expandedHistoryId === item.id) {
+      setExpandedHistoryId(null);
+      return;
+    }
+    setExpandedHistoryId(item.id);
+    setHistoryLoadingId(item.id);
+    try {
+      await fetchDomainHistory(item.id);
+    } catch (err) {
+      setNotice({
+        kind: "err",
+        text: err instanceof Error ? err.message : "Could not load history timeline.",
+      });
+    } finally {
+      setHistoryLoadingId(null);
+    }
+  };
+
+  const handleExportClientPdf = async (item: MonitoredDomain) => {
+    setExportingPdfId(item.id);
+    setNotice(null);
+    try {
+      const cached = historyByDomainId[item.id];
+      const bundle = cached?.latestScan ? cached : await fetchDomainHistory(item.id);
+      if (!bundle.latestScan) {
+        setNotice({
+          kind: "err",
+          text: `No full snapshot available yet for ${item.domain}. Click "Check Now" first.`,
+        });
+        return;
+      }
+      const opened = openWhiteLabelAuditReport(bundle.latestScan, agencyBrandName);
+      if (!opened) {
+        setNotice({
+          kind: "err",
+          text: "Browser blocked the audit print tab. Allow pop-ups for checkoutlint.dev to save the Client PDF.",
+        });
+      }
+    } catch (err) {
+      setNotice({
+        kind: "err",
+        text: err instanceof Error ? err.message : "Could not export client audit PDF.",
+      });
+    } finally {
+      setExportingPdfId(null);
+    }
+  };
 
   const handleLaunchPaddleCheckout = async (plan: PaidMonitorPlanTier) => {
     if (!user) return;
@@ -598,12 +707,29 @@ function MonitorAppInner() {
 
       {/* Monitored Domains List */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
-        <div className="border-b border-zinc-800 px-5 py-4 flex items-center justify-between">
+        <div className="border-b border-zinc-800 px-5 py-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
             <Activity className="h-4 w-4 text-indigo-400" />
             Active Watchlist ({domains.length})
           </div>
-          <span className="text-xs text-zinc-500">Passive read-only probes · Neutral Edge WAF guard</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="agency-brand-input"
+              className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400"
+            >
+              <Building2 className="h-3.5 w-3.5 text-cyan-400" />
+              <span>PDF Prepared By:</span>
+            </label>
+            <input
+              id="agency-brand-input"
+              type="text"
+              maxLength={60}
+              value={agencyBrandName}
+              onChange={(e) => handleAgencyBrandChange(e.target.value)}
+              placeholder="Your Agency Name (White-Label)"
+              className="w-56 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs text-white placeholder-zinc-500 outline-none focus:border-cyan-500"
+            />
+          </div>
         </div>
 
         {domains.length === 0 ? (
@@ -616,110 +742,231 @@ function MonitorAppInner() {
           </div>
         ) : (
           <div className="divide-y divide-zinc-800/80">
-            {domains.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"
-              >
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-bold ${gradeBadgeClass(
-                        item.lastGrade,
-                        item.lastWafActive
-                      )}`}
-                    >
-                      {item.lastWafActive ? "N/A" : item.lastGrade}
-                    </span>
-                    <Link
-                      href={`/report/${encodeURIComponent(item.domain)}`}
-                      className="font-mono text-sm font-semibold text-white hover:text-indigo-300"
-                    >
-                      {item.domain}
-                    </Link>
-                    <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[11px] text-zinc-400">
-                      {item.cadence === "6h" ? "Every 6h" : "Daily"}
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] ${
-                        item.lastApplePay
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : "bg-zinc-800 text-zinc-400"
-                      }`}
-                    >
-                      Apple Pay: {item.lastApplePay ? "Verified" : "Not Verified"}
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] ${
-                        item.lastUcp
-                          ? "bg-indigo-500/15 text-indigo-300"
-                          : "bg-zinc-800 text-zinc-400"
-                      }`}
-                    >
-                      UCP: {item.lastUcp ? "Observed" : "Not Observed"}
-                    </span>
+            {domains.map((item) => {
+              const historyBundle = historyByDomainId[item.id];
+              const isExpanded = expandedHistoryId === item.id;
+              return (
+                <div key={item.id} className="px-5 py-4">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="min-w-0 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <span
+                          className={`inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-bold ${gradeBadgeClass(
+                            item.lastGrade,
+                            item.lastWafActive
+                          )}`}
+                        >
+                          {item.lastWafActive ? "N/A" : item.lastGrade}
+                        </span>
+                        <Link
+                          href={`/report/${encodeURIComponent(item.domain)}`}
+                          className="font-mono text-sm font-semibold text-white hover:text-indigo-300"
+                        >
+                          {item.domain}
+                        </Link>
+                        <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[11px] text-zinc-400">
+                          {item.cadence === "6h" ? "Every 6h" : "Daily"}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] ${
+                            item.lastApplePay
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : "bg-zinc-800 text-zinc-400"
+                          }`}
+                        >
+                          Apple Pay: {item.lastApplePay ? "Verified" : "Not Verified"}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] ${
+                            item.lastUcp
+                              ? "bg-indigo-500/15 text-indigo-300"
+                              : "bg-zinc-800 text-zinc-400"
+                          }`}
+                        >
+                          UCP: {item.lastUcp ? "Observed" : "Not Observed"}
+                        </span>
+                      </div>
+
+                      <p className="text-xs text-zinc-400">
+                        {item.lastDiffSummary ?? "Baseline recorded"}
+                        {!item.lastWafActive && item.lastCombinedScore !== null && (
+                          <span className="ml-2 font-mono text-zinc-500">
+                            (Combined {item.lastCombinedScore} · Track A {item.lastTrackAScore ?? "—"} · Track B{" "}
+                            {item.lastTrackBScore ?? "—"})
+                          </span>
+                        )}
+                      </p>
+                      {item.lastCheckedAt && (
+                        <p className="text-[11px] text-zinc-500">
+                          Last checked {new Date(item.lastCheckedAt).toUTCString()}
+                          {item.hasAlertWebhook ? ` · Alerts via ${item.alertChannel}` : " · No alert webhook set"}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={checkingId === item.id}
+                        onClick={() => void handleCheckNow(item)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${checkingId === item.id ? "animate-spin" : ""}`} />
+                        {checkingId === item.id ? "Checking..." : "Check Now"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleHistory(item)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                          isExpanded
+                            ? "border-cyan-500/50 bg-cyan-500/15 text-cyan-200"
+                            : "border-zinc-700 bg-zinc-950 text-zinc-200 hover:bg-zinc-800"
+                        }`}
+                      >
+                        <Clock className="h-3.5 w-3.5" />
+                        History
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={exportingPdfId === item.id}
+                        onClick={() => void handleExportClientPdf(item)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        {exportingPdfId === item.id ? "Preparing..." : "Client PDF"}
+                      </button>
+
+                      {item.hasAlertWebhook && (
+                        <button
+                          type="button"
+                          disabled={testingId === item.id}
+                          onClick={() => void handleTestAlert(item)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-500/20 disabled:opacity-50"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          {testingId === item.id ? "Sending..." : "Test Alert"}
+                        </button>
+                      )}
+
+                      <Link
+                        href={`/report/${encodeURIComponent(item.domain)}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300 hover:border-zinc-700 hover:text-white"
+                      >
+                        Report
+                        <ExternalLink className="h-3 w-3" />
+                      </Link>
+
+                      <button
+                        type="button"
+                        disabled={deletingId === item.id}
+                        onClick={() => void handleDeleteDomain(item)}
+                        aria-label={`Remove ${item.domain}`}
+                        className="inline-flex items-center rounded-lg border border-zinc-800 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  <p className="text-xs text-zinc-400">
-                    {item.lastDiffSummary ?? "Baseline recorded"}
-                    {!item.lastWafActive && item.lastCombinedScore !== null && (
-                      <span className="ml-2 font-mono text-zinc-500">
-                        (Combined {item.lastCombinedScore} · Track A {item.lastTrackAScore ?? "—"} · Track B{" "}
-                        {item.lastTrackBScore ?? "—"})
-                      </span>
-                    )}
-                  </p>
-                  {item.lastCheckedAt && (
-                    <p className="text-[11px] text-zinc-500">
-                      Last checked {new Date(item.lastCheckedAt).toUTCString()}
-                      {item.hasAlertWebhook ? ` · Alerts via ${item.alertChannel}` : " · No alert webhook set"}
-                    </p>
+                  {/* Expandable Longitudinal Score History & Diff Timeline */}
+                  {isExpanded && (
+                    <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950/80 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-zinc-800">
+                        <span className="font-mono text-xs font-semibold text-cyan-300">
+                          Longitudinal Score History &amp; Diffs — {item.domain}
+                        </span>
+                        <span className="text-[11px] text-zinc-500">
+                          Showing latest {historyBundle?.history.length ?? 0} recorded passive snapshots
+                        </span>
+                      </div>
+
+                      {historyLoadingId === item.id ? (
+                        <p className="py-4 text-xs text-zinc-400">Loading historical snapshots...</p>
+                      ) : !historyBundle || historyBundle.history.length === 0 ? (
+                        <p className="py-4 text-xs text-zinc-400">
+                          No historical snapshots stored yet. Run &quot;Check Now&quot; to record a baseline point.
+                        </p>
+                      ) : (
+                        <div className="mt-3 space-y-3">
+                          {/* Mini Score Trend Sparkbar */}
+                          <div className="flex items-end gap-1.5 h-16 px-2 py-2 rounded-lg border border-zinc-800/70 bg-zinc-900/60">
+                            {[...historyBundle.history]
+                              .slice(0, 20)
+                              .reverse()
+                              .map((pt) => {
+                                const h = pt.wafActive || pt.combinedScore === null ? 15 : Math.max(12, pt.combinedScore);
+                                const barColor =
+                                  pt.wafActive || pt.combinedScore === null
+                                    ? "bg-zinc-600"
+                                    : pt.combinedScore >= 80
+                                      ? "bg-emerald-400"
+                                      : pt.combinedScore >= 60
+                                        ? "bg-cyan-400"
+                                        : "bg-amber-400";
+                                return (
+                                  <div
+                                    key={pt.id}
+                                    title={`${pt.scannedAt.slice(0, 16).replace("T", " ")} UTC — ${pt.grade} (${pt.combinedScore ?? "N/A"}/100)`}
+                                    className="flex-1 flex flex-col items-center justify-end h-full"
+                                  >
+                                    <div
+                                      className={`w-full max-w-[18px] rounded-t ${barColor}`}
+                                      style={{ height: `${h}%` }}
+                                    />
+                                  </div>
+                                );
+                              })}
+                          </div>
+
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left font-mono text-[11px]">
+                              <thead className="text-zinc-500 border-b border-zinc-800">
+                                <tr>
+                                  <th className="py-1.5 pr-3">Observed UTC</th>
+                                  <th className="py-1.5 pr-3">Grade</th>
+                                  <th className="py-1.5 pr-3">Combined</th>
+                                  <th className="py-1.5 pr-3">Track A</th>
+                                  <th className="py-1.5 pr-3">Track B</th>
+                                  <th className="py-1.5 pr-3">Diff</th>
+                                  <th className="py-1.5">Source</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-zinc-800/60 text-zinc-300">
+                                {historyBundle.history.slice(0, 12).map((pt) => (
+                                  <tr key={pt.id}>
+                                    <td className="py-1.5 pr-3 text-zinc-400">
+                                      {pt.scannedAt.slice(0, 19).replace("T", " ")}
+                                    </td>
+                                    <td className="py-1.5 pr-3 font-semibold">{pt.grade}</td>
+                                    <td className="py-1.5 pr-3">{pt.combinedScore ?? "N/A"}</td>
+                                    <td className="py-1.5 pr-3">{pt.trackAScore ?? "N/A"}</td>
+                                    <td className="py-1.5 pr-3">{pt.trackBScore ?? "N/A"}</td>
+                                    <td className="py-1.5 pr-3">
+                                      {pt.scoreDelta === null ? (
+                                        <span className="text-zinc-500">—</span>
+                                      ) : pt.scoreDelta > 0 ? (
+                                        <span className="text-emerald-400">+{pt.scoreDelta}</span>
+                                      ) : pt.scoreDelta < 0 ? (
+                                        <span className="text-rose-400">{pt.scoreDelta}</span>
+                                      ) : (
+                                        <span className="text-zinc-500">0</span>
+                                      )}
+                                    </td>
+                                    <td className="py-1.5 text-zinc-500">{pt.scanMode}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={checkingId === item.id}
-                    onClick={() => void handleCheckNow(item)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-50"
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${checkingId === item.id ? "animate-spin" : ""}`} />
-                    {checkingId === item.id ? "Checking..." : "Check Now"}
-                  </button>
-
-                  {item.hasAlertWebhook && (
-                    <button
-                      type="button"
-                      disabled={testingId === item.id}
-                      onClick={() => void handleTestAlert(item)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-200 hover:bg-indigo-500/20 disabled:opacity-50"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      {testingId === item.id ? "Sending..." : "Test Alert"}
-                    </button>
-                  )}
-
-                  <Link
-                    href={`/report/${encodeURIComponent(item.domain)}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-300 hover:border-zinc-700 hover:text-white"
-                  >
-                    Report
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
-
-                  <button
-                    type="button"
-                    disabled={deletingId === item.id}
-                    onClick={() => void handleDeleteDomain(item)}
-                    aria-label={`Remove ${item.domain}`}
-                    className="inline-flex items-center rounded-lg border border-zinc-800 p-1.5 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300 disabled:opacity-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

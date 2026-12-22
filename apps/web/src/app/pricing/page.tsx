@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BRAND } from "@checkoutlint/shared";
 import { InterestForm } from "@/components/InterestForm";
 import { PricingCards } from "@/components/PricingCards";
-import { ShieldCheck } from "lucide-react";
+import { Building2, Clock, FileText, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Pricing — Free Forever Public Scanner, Pro Monitoring & Enterprise Telemetry",
@@ -31,6 +31,54 @@ export default function PricingPage() {
 
       {/* 4-Tier Interactive Monthly / Annual Cards */}
       <PricingCards />
+
+      {/* Agency 2-Way ROI Spotlight */}
+      <div className="mt-10 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-sm font-semibold text-indigo-200">
+            <Building2 className="h-4 w-4 text-indigo-400" />
+            <span>Built for Shopify Plus, WooCommerce &amp; Stripe Agencies ($99/mo)</span>
+          </div>
+          <Link
+            href="/login?plan=agency"
+            className="inline-flex items-center rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400"
+          >
+            Start Agency Workspace →
+          </Link>
+        </div>
+        <div className="mt-4 grid gap-4 md:grid-cols-3 text-xs text-slate-300">
+          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4">
+            <div className="flex items-center gap-1.5 font-semibold text-slate-100">
+              <FileText className="h-3.5 w-3.5 text-emerald-400" />
+              <span>White-Label Client PDF Audits</span>
+            </div>
+            <p className="mt-1.5 leading-relaxed text-slate-400">
+              Generate custom &quot;Prepared by Your Agency&quot; executive checkout &amp; UCP/ACP
+              PDF scorecards in 3 seconds during prospect discovery calls and QBRs.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4">
+            <div className="flex items-center gap-1.5 font-semibold text-slate-100">
+              <Clock className="h-3.5 w-3.5 text-cyan-400" />
+              <span>6-Hour Portfolio Watchdog + Diffs</span>
+            </div>
+            <p className="mt-1.5 leading-relaxed text-slate-400">
+              Monitor up to 50 client storefronts automatically with longitudinal score history and
+              instant Slack alerts before a client notices a Safari wallet shift.
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4">
+            <div className="flex items-center gap-1.5 font-semibold text-slate-100">
+              <ShieldCheck className="h-3.5 w-3.5 text-indigo-400" />
+              <span>Zero Client Checkout JS Scripts</span>
+            </div>
+            <p className="mt-1.5 leading-relaxed text-slate-400">
+              100% passive external HTTP inspection—no GTM tag approvals, no shopper PII review, and
+              no impact on client Core Web Vitals.
+            </p>
+          </div>
+        </div>
+      </div>
 
       {/* Zero Pay-to-Play Public Neutrality Charter */}
       <div className="mt-10 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-6">

@@ -19,6 +19,7 @@ import {
   handleAppAddDomain,
   handleAppCheckDomain,
   handleAppDeleteDomain,
+  handleAppDomainHistory,
   handleAppMe,
   handleAppTestAlert,
   handleAuthLogin,
@@ -248,6 +249,10 @@ export default {
       }
       if (pathname === "/api/v1/app/domains" && request.method === "POST") {
         return handleAppAddDomain(request, env);
+      }
+      if (pathname.startsWith("/api/v1/app/domains/") && pathname.endsWith("/history") && request.method === "GET") {
+        const id = pathname.slice("/api/v1/app/domains/".length, -"/history".length);
+        return handleAppDomainHistory(request, decodeURIComponent(id), env);
       }
       if (pathname.startsWith("/api/v1/app/domains/") && pathname.endsWith("/check") && request.method === "POST") {
         const id = pathname.slice("/api/v1/app/domains/".length, -"/check".length);

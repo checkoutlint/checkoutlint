@@ -1,5 +1,5 @@
-import { normalizeTarget, runDomainScan } from "@checkoutlint/scanner-core";
-import { BRAND } from "@checkoutlint/shared";
+import { hydrateLegacyScanResult, normalizeTarget, runDomainScan } from "@checkoutlint/scanner-core";
+import { BRAND, type ScanResult } from "@checkoutlint/shared";
 import { getLatestScanForDomain, persistScanResult } from "../db/repository.js";
 import { decryptAlertDestination, encryptAlertDestination } from "../security/aes-gcm.js";
 import {
@@ -626,4 +626,99 @@ export async function handleAppDeleteDomain(
     .run();
 
   return Response.json({ ok: true }, { status: 200, headers: { "Cache-Control": "no-store" } });
+}
+
+interface ScanHistoryDbRow {
+  id: string;
+  scan_mode: string;
+  rubric_version: string;
+  track_a_score: number | null;
+  track_b_score: number | null;
+  combined_score: number | null;
+  grade: string | null;
+  waf_active: number;
+  scanned_at: string;
+  result_json: string | null;
+}
+
+export async function handleAppDomainHistory(
+  request: Request,
+  domainId: string,
+  env: WorkerEnv
+): Promise<Response> {
+  const user = await requireUser(request, env);
+  if (!user) {
+    return Response.json({ error: "UNAUTHORIZED", message: "Sign in required." }, { status: 401 });
+  }
+
+  const owned = await env.DB.prepare(
+    `SELECT id, domain FROM user_monitored_domains WHERE id = ?1 AND user_id = ?2`
+  )
+    .bind(domainId, user.id)
+    .first<{ id: string; domain: string }>();
+
+  if (!owned) {
+    return Response.json({ error: "NOT_FOUND", message: "Monitored domain not found." }, { status: 404 });
+  }
+
+  const limit = user.plan_tier === "agency" || user.plan_tier === "agency_scale" ? 60 : 30;
+  const rows = await env.DB.prepare(
+    `SELECT id, scan_mode, rubric_version, track_a_score, track_b_score, combined_score, grade, waf_active, scanned_at, result_json
+     FROM scans
+     WHERE domain = ?1
+     ORDER BY scanned_at DESC
+     LIMIT ?2`
+  )
+    .bind(owned.domain, limit)
+    .all<ScanHistoryDbRow>();
+
+  const list = rows.results ?? [];
+  let latestScan: ScanResult | null = null;
+  for (const r of list) {
+    if (r.result_json) {
+      try {
+        const parsed = JSON.parse(r.result_json) as ScanResult;
+        latestScan = hydrateLegacyScanResult(parsed);
+        break;
+      } catch {
+        // skip corrupt row
+      }
+    }
+  }
+
+  // Compute score delta relative to previous evaluated scan in chronological order
+  const chronological = [...list].reverse();
+  let prevEvaluatedScore: number | null = null;
+  const deltaById = new Map<string, number | null>();
+  for (const r of chronological) {
+    if (r.waf_active === 1 || r.combined_score === null) {
+      deltaById.set(r.id, null);
+    } else {
+      deltaById.set(r.id, prevEvaluatedScore !== null ? r.combined_score - prevEvaluatedScore : null);
+      prevEvaluatedScore = r.combined_score;
+    }
+  }
+
+  const history = list.map((r) => ({
+    id: r.id,
+    scanMode: r.scan_mode,
+    rubricVersion: r.rubric_version,
+    combinedScore: r.waf_active === 1 ? null : r.combined_score,
+    trackAScore: r.waf_active === 1 ? null : r.track_a_score,
+    trackBScore: r.waf_active === 1 ? null : r.track_b_score,
+    grade: r.waf_active === 1 ? "N/A" : (r.grade ?? "N/A"),
+    wafActive: r.waf_active === 1,
+    scoreDelta: deltaById.get(r.id) ?? null,
+    scannedAt: r.scanned_at,
+  }));
+
+  return Response.json(
+    {
+      ok: true,
+      domain: owned.domain,
+      history,
+      latestScan,
+    },
+    { status: 200, headers: { "Cache-Control": "no-store" } }
+  );
 }
