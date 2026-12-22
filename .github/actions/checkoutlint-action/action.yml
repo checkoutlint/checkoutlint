@@ -1,36 +1,69 @@
-name: "CheckoutLint Readiness Audit"
-description: "Run passive public checkout, digital wallet, and agentic commerce protocol readiness checks (Rubric v2026.4) in CI/CD."
-author: "CheckoutLint"
+name: "CheckoutLint Readiness Gate"
+description: "Passive 3-second CI gate for Apple Pay .well-known, Payment CSP, Google UCP, Stripe ACP & AI shopping crawlers."
+author: "CheckoutLint (Sohail Digital LLC)"
 branding:
-  icon: "check-circle"
+  icon: "shield"
   color: "blue"
 
 inputs:
   domain:
-    description: "Storefront domain or HTTPS URL to audit (e.g., yourstore.com)"
+    description: "Storefront domain or HTTPS URL to audit (e.g., spanx.com or checkout.brand.com)"
     required: true
   min-score:
-    description: "Optional minimum combined score (0-100) before failing the workflow"
+    description: "Optional minimum combined readiness score (0-100) before failing the CI step"
     required: false
     default: ""
   min-track-a:
-    description: "Optional minimum Track A (Checkout & Wallets) score (0-100)"
+    description: "Optional minimum Track A (Checkout & Digital Wallets) score (0-100)"
     required: false
     default: ""
   fail-on-apple-pay:
-    description: "Set to 'true' to fail workflow when Apple Pay .well-known is missing or redirected"
+    description: "Set to 'true' to fail when Apple Pay /.well-known verification is not valid"
     required: false
     default: "false"
+  strict-waf:
+    description: "Set to 'true' to fail when an Edge WAF returns neutral N/A (default: neutral pass)"
+    required: false
+    default: "false"
+  write-summary:
+    description: "Set to 'true' to append a Markdown scorecard table to the GitHub Job Summary"
+    required: false
+    default: "true"
+  cli-version:
+    description: "npm version or dist-tag of checkoutlint CLI to run (default: latest)"
+    required: false
+    default: "latest"
 
 outputs:
+  grade:
+    description: "Combined readiness grade (A+ to F, or N/A if Edge WAF active)"
+    value: ${{ steps.audit.outputs.grade }}
+  combined-score:
+    description: "Combined readiness numeric score (0-100, or empty if N/A)"
+    value: ${{ steps.audit.outputs.combined-score }}
+  track-a-score:
+    description: "Track A (Checkout & Wallets, 65% weight) score (0-100, or empty if N/A)"
+    value: ${{ steps.audit.outputs.track-a-score }}
+  track-b-score:
+    description: "Track B (Agentic Commerce & AI Bots, 35% weight) score (0-100, or empty if N/A)"
+    value: ${{ steps.audit.outputs.track-b-score }}
+  apple-pay-verified:
+    description: "'true' if direct HTTP 200 Apple Pay domain association file is verified"
+    value: ${{ steps.audit.outputs.apple-pay-verified }}
+  waf-active:
+    description: "'true' if passive inspection halted neutrally on an Edge WAF challenge"
+    value: ${{ steps.audit.outputs.waf-active }}
+  report-url:
+    description: "Public CheckoutLint interactive report URL for the scanned hostname"
+    value: ${{ steps.audit.outputs.report-url }}
   report-markdown:
     description: "Markdown summary table suitable for PR comments"
-    value: ${{ steps.audit.outputs.markdown }}
+    value: ${{ steps.audit.outputs.report-markdown }}
 
 runs:
   using: "composite"
   steps:
-    - name: Run CheckoutLint passive protocol check
+    - name: Run CheckoutLint passive protocol gate
       id: audit
       shell: bash
       env:
@@ -38,22 +71,136 @@ runs:
         CL_MIN_SCORE: ${{ inputs.min-score }}
         CL_MIN_TRACK_A: ${{ inputs.min-track-a }}
         CL_FAIL_APPLE: ${{ inputs.fail-on-apple-pay }}
+        CL_STRICT_WAF: ${{ inputs.strict-waf }}
+        CL_WRITE_SUMMARY: ${{ inputs.write-summary }}
+        CL_CLI_VERSION: ${{ inputs.cli-version }}
       run: |
-        FLAGS="--markdown"
-        if [ -n "$CL_MIN_SCORE" ]; then FLAGS="$FLAGS --min-score $CL_MIN_SCORE"; fi
-        if [ -n "$CL_MIN_TRACK_A" ]; then FLAGS="$FLAGS --min-track-a $CL_MIN_TRACK_A"; fi
-        if [ "$CL_FAIL_APPLE" = "true" ]; then FLAGS="$FLAGS --fail-on-apple-pay"; fi
+        set -euo pipefail
+
+        EXTRA_ARGS=()
+        if [ -n "$CL_MIN_SCORE" ]; then EXTRA_ARGS+=(--min-score "$CL_MIN_SCORE"); fi
+        if [ -n "$CL_MIN_TRACK_A" ]; then EXTRA_ARGS+=(--min-track-a "$CL_MIN_TRACK_A"); fi
+        if [ "$CL_FAIL_APPLE" = "true" ]; then EXTRA_ARGS+=(--fail-on-apple-pay); fi
+        if [ "$CL_STRICT_WAF" = "true" ]; then EXTRA_ARGS+=(--strict-waf); fi
+
+        TMP_JSON="$(mktemp)"
+        trap 'rm -f "$TMP_JSON"' EXIT
 
         set +e
-        OUTPUT=$(npx -y checkoutlint check "$CL_DOMAIN" $FLAGS)
+        npx --yes "checkoutlint@${CL_CLI_VERSION}" check "$CL_DOMAIN" --json "${EXTRA_ARGS[@]}" > "$TMP_JSON"
         STATUS=$?
         set -e
 
-        echo "$OUTPUT" >> "$GITHUB_STEP_SUMMARY"
-        {
-          echo "markdown<<EOF"
-          echo "$OUTPUT"
-          echo "EOF"
-        } >> "$GITHUB_OUTPUT"
+        if [ "$STATUS" -eq 2 ] || [ ! -s "$TMP_JSON" ]; then
+          echo "::error::CheckoutLint scan could not complete for ${CL_DOMAIN}."
+          exit "${STATUS:-2}"
+        fi
 
-        exit $STATUS
+        CL_TMP_JSON="$TMP_JSON" CL_GATE_STATUS="$STATUS" node - <<'NODE'
+        const fs = require("node:fs");
+        const crypto = require("node:crypto");
+
+        const scan = JSON.parse(fs.readFileSync(process.env.CL_TMP_JSON, "utf8"));
+        const gatePassed = process.env.CL_GATE_STATUS === "0";
+        const host = scan.hostname;
+        const reportUrl = `https://checkoutlint.dev/report/${encodeURIComponent(host)}`;
+        const badgeUrl = `https://checkoutlint.dev/api/badge/${encodeURIComponent(host)}.svg`;
+        const grade = scan.wafActive ? "N/A" : String(scan.scores?.combinedGrade ?? "N/A");
+        const combinedScore = scan.wafActive ? "" : String(scan.scores?.combined ?? "");
+        const trackAScore = scan.wafActive ? "" : String(scan.scores?.trackA?.score ?? "");
+        const trackBScore = scan.wafActive ? "" : String(scan.scores?.trackB?.score ?? "");
+        const applePayVerified = Boolean(scan.signals?.protocols?.applePayDomainVerified);
+        const wafActive = Boolean(scan.wafActive);
+
+        let md = "";
+        if (wafActive) {
+          md = [
+            `## CheckoutLint Protocol Readiness — \`${host}\``,
+            "",
+            `**Grade: \`N/A — Edge WAF Active (Not Evaluated)\`**`,
+            "",
+            `Passive inspection halted immediately on an edge bot challenge at \`${scan.scannedAt}\` (zero bypass attempts).`,
+            "",
+            `[View full passive telemetry](${reportUrl}) · Rubric v${scan.rubricVersion}`,
+          ].join("\n");
+        } else {
+          const rows = (scan.checks || [])
+            .map((c) => {
+              const tag =
+                c.status === "pass"
+                  ? "PASS"
+                  : c.status === "warn"
+                    ? "ADVISORY"
+                    : c.status === "fail"
+                      ? "GAP"
+                      : "INFO";
+              return `| \`${c.id}\` | ${c.title} | **${tag}** | \`${c.score}/${c.maxScore}\` |`;
+            })
+            .join("\n");
+
+          const fixes = (scan.topFixes || []).slice(0, 4);
+          const fixesMd =
+            fixes.length > 0
+              ? [
+                  "",
+                  "### Top Recoverable Improvements",
+                  ...fixes.map(
+                    (f) =>
+                      `- **${f.title}** (\`+${f.pointsRecoverable} pts\` · ~${f.estimatedMinutes} min) — ${f.impactSummary}`
+                  ),
+                ].join("\n")
+              : "";
+
+          const gateBanner = gatePassed
+            ? ""
+            : "\n> **CI Gate Failed:** One or more configured CheckoutLint thresholds were not met.\n";
+
+          md = [
+            `## CheckoutLint Protocol Readiness — \`${host}\``,
+            "",
+            `[![CheckoutLint Readiness](${badgeUrl})](${reportUrl})`,
+            "",
+            "| Metric | Grade | Score | Weight |",
+            "| :--- | :---: | :---: | :---: |",
+            `| **Combined Readiness** | **${grade}** | **${combinedScore}/100** | 100% |`,
+            `| Track A — Checkout & Wallets | ${scan.scores?.trackA?.grade ?? "N/A"} | ${trackAScore}/100 | 65% |`,
+            `| Track B — Agentic & AI Bots | ${scan.scores?.trackB?.grade ?? "N/A"} | ${trackBScore}/100 | 35% |`,
+            gateBanner,
+            `### Diagnostic Checks (Rubric v${scan.rubricVersion})`,
+            "",
+            "| Check ID | Signal | Status | Points |",
+            "| :--- | :--- | :---: | :---: |",
+            rows,
+            fixesMd,
+            "",
+            `<sub>Observed UTC \`${scan.scannedAt}\` · ${(scan.probes || []).length} passive probes · ${(scan.durationMs / 1000).toFixed(2)}s · [Full Report & Copy-Paste Fixes](${reportUrl})</sub>`,
+          ].join("\n");
+        }
+
+        if (process.env.GITHUB_OUTPUT) {
+          const delim = `CL_EOF_${crypto.randomBytes(8).toString("hex")}`;
+          const lines = [
+            `grade=${grade}`,
+            `combined-score=${combinedScore}`,
+            `track-a-score=${trackAScore}`,
+            `track-b-score=${trackBScore}`,
+            `apple-pay-verified=${applePayVerified}`,
+            `waf-active=${wafActive}`,
+            `report-url=${reportUrl}`,
+            `report-markdown<<${delim}`,
+            md,
+            delim,
+          ];
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
+        }
+
+        if (process.env.CL_WRITE_SUMMARY === "true" && process.env.GITHUB_STEP_SUMMARY) {
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${md}\n`);
+        }
+
+        console.log(
+          `[CheckoutLint] ${host} -> ${grade}${combinedScore ? ` (${combinedScore}/100 | Track A: ${trackAScore} | Track B: ${trackBScore})` : ""} | Apple Pay: ${applePayVerified ? "verified" : "not verified"} | ${reportUrl}`
+        );
+        NODE
+
+        exit "$STATUS"

@@ -132,11 +132,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Run CheckoutLint Passive Gate
-        run: |
-          npx --yes checkoutlint@latest check yourstore.com \\
-            --min-track-a 80 \\
-            --fail-on-apple-pay \\
-            --markdown >> "$GITHUB_STEP_SUMMARY"`}</code>
+        id: checkoutlint
+        uses: checkoutlint/checkoutlint@v0.2.0
+        with:
+          domain: yourstore.com
+          min-track-a: "80"
+          fail-on-apple-pay: "true"`}</code>
           </pre>
         </section>
 
@@ -241,7 +242,7 @@ jobs:
         <section className="rounded-2xl border border-slate-800 bg-[#0F172A] p-6">
           <h2 className="text-base font-semibold text-slate-100">6. Rate Limits &amp; Acceptable Use</h2>
           <ul className="mt-3 space-y-1.5 text-xs text-slate-300">
-            <li>• Public free scans: fair-use burst cap (6/min) &amp; hourly quota (30/hr per salted daily IP hash).</li>
+            <li>• Public free scans: fair-use burst cap (15/min) &amp; hourly quota (60/hr per salted daily IP hash).</li>
             <li>• Forced re-scans: 1 per target hostname every 10 minutes globally.</li>
             <li>• Opted-out domains return <code className="font-mono">HTTP 410 Gone</code> across all API, badge, and MCP routes.</li>
             <li>• Need scheduled monitoring &amp; encrypted Slack/JSON regression alerts? Open a free workspace in <Link href="/login?mode=register" className="text-cyan-400 hover:underline">Pro Monitor</Link>.</li>

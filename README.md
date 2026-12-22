@@ -68,12 +68,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Run CheckoutLint Passive Gate
-        run: |
-          npx --yes checkoutlint@latest check yourstore.com \
-            --min-track-a 80 \
-            --fail-on-apple-pay \
-            --markdown >> "$GITHUB_STEP_SUMMARY"
+        id: checkoutlint
+        uses: checkoutlint/checkoutlint@v0.2.0
+        with:
+          domain: yourstore.com
+          min-track-a: "80"
+          fail-on-apple-pay: "true"
 ```
+
+Exposes structured outputs (`grade`, `combined-score`, `track-a-score`, `track-b-score`, `apple-pay-verified`, `waf-active`, `report-url`, `report-markdown`) and automatically writes a scorecard table to `$GITHUB_STEP_SUMMARY`.
 
 ### Read-Only MCP Server (Cursor / Claude Code / Gemini CLI)
 
@@ -114,6 +117,7 @@ jobs:
 ## Monorepo Architecture
 
 ```text
+action.yml                # Official GitHub Marketplace Action (`uses: checkoutlint/checkoutlint@v0.2.0`)
 packages/shared/          # Canonical ScanResult schema, RUBRIC_V2026_4 SSOT, brand & legal copy
 packages/scanner-core/    # Zero-dependency Web-standard passive protocol engine + SSRF firewall
 packages/cli/             # `npx checkoutlint` terminal scorecard, CI gates & AI prompt generator

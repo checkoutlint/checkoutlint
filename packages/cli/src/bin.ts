@@ -19,7 +19,7 @@ async function main(): Promise<void> {
   }
 
   if (parsed.command === "version") {
-    console.log(`${BRAND.cliPackage} 0.1.0 (Rubric v${BRAND.rubricVersion})`);
+    console.log(`${BRAND.cliPackage} 0.2.0 (Rubric v${BRAND.rubricVersion})`);
     process.exit(0);
   }
 
