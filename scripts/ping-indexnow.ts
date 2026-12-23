@@ -9,7 +9,7 @@ const KEY_LOCATION = `https://${HOST}/${KEY}.txt`;
 const SITEMAP_URL = `https://${HOST}/sitemap.xml`;
 
 async function main() {
-  const xmlRes = await fetch(SITEMAP_URL);
+  const xmlRes = await fetch(`${SITEMAP_URL}?t=${Date.now()}`);
   if (!xmlRes.ok) {
     throw new Error(`Failed to fetch sitemap (${xmlRes.status})`);
   }

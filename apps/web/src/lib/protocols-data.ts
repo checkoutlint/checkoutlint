@@ -813,4 +813,218 @@ npx checkoutlint check yourstore.com --fail-on-apple-pay`,
     verificationCommand:
       "curl -i --max-redirs 0 https://yourstore.com/.well-known/apple-developer-merchantid-domain-association",
   },
+  {
+    slug: "apple-pay-not-showing-safari-ios",
+    title: "Apple Pay Button Not Showing on Safari & iOS: 7-Point HTTP & .well-known Checklist",
+    track: "Track A",
+    pointsRecoverable: 25,
+    estimatedMinutes: 10,
+    summary:
+      "Diagnose why the Apple Pay express checkout button disappears on Safari macOS and iOS by verifying direct HTTP 200 domain association, zero redirects, TLS/HSTS, Payment CSP, Permissions-Policy, and apex/www host parity.",
+    symptom:
+      "The Apple Pay button does not render in Safari on iOS or macOS (or ApplePaySession merchant validation fails silently) after a CDN rule update, theme deployment, or headless domain migration.",
+    platforms: [
+      {
+        name: "7-Point Production Checklist (HTTP & Headers)",
+        code: `# 1. Direct HTTP 200 OK with ZERO 301/302 redirect hops at:
+#    https://yourstore.com/.well-known/apple-developer-merchantid-domain-association
+# 2. Content-Type is text/plain or application/octet-stream (never text/html SPA fallback)
+#    and body contains the exact hex-encoded JSON verification payload with no .txt suffix.
+# 3. Zero CDN / Managed WAF challenges (HTTP 403/503 or cf-mitigated headers).
+# 4. Apex (yourstore.com) AND www (www.yourstore.com) parity: both hosts return HTTP 200
+#    or the registered checkout hostname matches the active Safari storefront host.
+# 5. Valid HTTPS TLS 1.2+ certificate chain and Strict-Transport-Security (HSTS) enabled.
+# 6. Permissions-Policy permits payment=(self "https://applepay.cdn-apple.com" "https://js.stripe.com").
+# 7. Content-Security-Policy allows https://applepay.cdn-apple.com in script-src, connect-src, and frame-src.`,
+      },
+      {
+        name: "Nginx & Cloudflare Zero-Redirect Fix",
+        code: `# Nginx exact-match location (place inside both apex and www server blocks):
+location = /.well-known/apple-developer-merchantid-domain-association {
+    default_type text/plain;
+    add_header Cache-Control "public, max-age=3600";
+    try_files $uri =404;
+}
+
+# Cloudflare Redirect Rule exclusion (prevents apex-to-www 301 on /.well-known/*):
+# (http.host eq "yourstore.com" and not starts_with(http.request.uri.path, "/.well-known/"))`,
+      },
+      {
+        name: "Automated CI/CD Regression Gate (GitHub Actions)",
+        code: `# Catch silent Apple Pay .well-known or CSP regressions on every deploy:
+- name: CheckoutLint Readiness Gate
+  uses: checkoutlint/checkoutlint@v0.2.0
+  with:
+    domain: yourstore.com
+    min-track-a: "80"
+    fail-on-apple-pay: "true"`,
+      },
+    ],
+    verificationCommand:
+      "npx checkoutlint check yourstore.com --fail-on-apple-pay && curl -sSi --max-redirs 0 https://yourstore.com/.well-known/apple-developer-merchantid-domain-association | head -n 12",
+  },
+  {
+    slug: "stripe-3ds-iframe-blocked-csp",
+    title: "Fix Stripe 3DS2 Challenge Iframe Restricted by CSP or Permissions-Policy",
+    track: "Track A",
+    pointsRecoverable: 15,
+    estimatedMinutes: 10,
+    summary:
+      "Allow Stripe Elements, 3D Secure 2 (3DS2) bank challenge iframes, and Payment Request API calls in Content-Security-Policy and Permissions-Policy headers without weakening storefront security.",
+    symptom:
+      "Browser DevTools reports a Content-Security-Policy frame-src violation for https://hooks.stripe.com or https://js.stripe.com, or 3DS2 SCA authentication modals stall silently during card checkout.",
+    platforms: [
+      {
+        name: "Cloudflare Transform Rule (Payment-Safe CSP & Permissions-Policy)",
+        code: `# Rules -> Transform Rules -> Modify Response Header
+# 1) Content-Security-Policy (merge with your existing storefront directives):
+script-src 'self' https://js.stripe.com https://m.stripe.network;
+frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com;
+connect-src 'self' https://api.stripe.com https://m.stripe.network https://q.stripe.com;
+img-src 'self' data: https://*.stripe.com;
+worker-src 'self' blob:;
+
+# 2) Permissions-Policy:
+payment=(self "https://js.stripe.com" "https://hooks.stripe.com" "https://pay.google.com")`,
+      },
+      {
+        name: "Next.js (next.config.ts) Response Headers",
+        code: `async headers() {
+  const csp = [
+    "default-src 'self'",
+    "script-src 'self' https://js.stripe.com https://m.stripe.network",
+    "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com",
+    "connect-src 'self' https://api.stripe.com https://m.stripe.network https://q.stripe.com",
+    "worker-src 'self' blob:",
+  ].join("; ");
+
+  return [
+    {
+      source: "/(.*)",
+      headers: [
+        { key: "Content-Security-Policy", value: csp },
+        {
+          key: "Permissions-Policy",
+          value: 'payment=(self "https://js.stripe.com" "https://hooks.stripe.com" "https://pay.google.com")',
+        },
+      ],
+    },
+  ];
+}`,
+      },
+      {
+        name: "Nginx / Reverse Proxy",
+        code: `add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://js.stripe.com https://m.stripe.network; frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com; connect-src 'self' https://api.stripe.com https://m.stripe.network https://q.stripe.com; worker-src 'self' blob:;" always;
+add_header Permissions-Policy 'payment=(self "https://js.stripe.com" "https://hooks.stripe.com" "https://pay.google.com")' always;`,
+      },
+    ],
+    verificationCommand:
+      "curl -sI https://yourstore.com/ | grep -iE 'content-security-policy|permissions-policy' && npx checkoutlint check yourstore.com --min-track-a 80",
+  },
+  {
+    slug: "robots-txt-ai-shopping-bots-shopify",
+    title: "Allow ChatGPT & Perplexity Shopping Bots While Blocking AI Training Crawlers (robots.txt)",
+    track: "Track B",
+    pointsRecoverable: 22,
+    estimatedMinutes: 5,
+    summary:
+      "Configure an RFC 9309 Two-Bucket robots.txt policy on Shopify, Cloudflare, or custom storefronts so live AI shopping assistants can verify prices and stock while foundation model training crawlers remain disallowed with zero CheckoutLint penalty.",
+    symptom:
+      "Blanket AI bot blocks or default managed robots.txt rules disallow OAI-SearchBot, ChatGPT-User, PerplexityBot, or Claude-SearchBot alongside model training crawlers, preventing AI shopping search engines from surfacing live product offers.",
+    platforms: [
+      {
+        name: "Shopify Custom templates/robots.txt.liquid",
+        code: `{%- for group in robots.default_groups -%}
+  {{- group.user_agent -}}
+  {%- for rule in group.rules -%}
+    {{- rule -}}
+  {%- endfor -%}
+  {%- if group.sitemap != blank -%}
+    {{- group.sitemap -}}
+  {%- endif -%}
+{%- endfor -%}
+
+# RFC 9309 Two-Bucket Policy: Allow live AI shopping & search retrieval bots
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+User-agent: DuckAssistBot
+Allow: /
+
+# Opt out of foundation model training (0 CheckoutLint penalty)
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+Content-Signal: search=yes, ai-input=yes, ai-train=no`,
+      },
+      {
+        name: "Cloudflare Managed robots.txt & WAF Allowlist",
+        code: `# 1. In Cloudflare Dashboard -> Security -> Bots:
+#    If "Block AI Scrapers and Crawlers" is enabled, add a WAF Custom Rule (Skip)
+#    for verified AI shopping/search retrieval bots so live price lookups succeed:
+(cf.verified_bot_category in {"AI Search" "AI Assistant"})
+
+# 2. Keep training crawlers (GPTBot, ClaudeBot, Google-Extended, CCBot) disallowed
+#    in robots.txt and emit machine-readable licensing preferences:
+#    Content-Signal: search=yes, ai-input=yes, ai-train=no`,
+      },
+      {
+        name: "Static public/robots.txt (Next.js / Headless)",
+        code: `User-agent: *
+Allow: /
+
+# Bucket 1: Live AI Shopping & Search Agents (Allowed)
+User-agent: OAI-SearchBot
+Allow: /
+User-agent: ChatGPT-User
+Allow: /
+User-agent: PerplexityBot
+Allow: /
+User-agent: Claude-SearchBot
+Allow: /
+User-agent: Claude-User
+Allow: /
+User-agent: DuckAssistBot
+Allow: /
+
+# Bucket 2: Model Training Crawlers (Disallowed — 0 score penalty)
+User-agent: GPTBot
+Disallow: /
+User-agent: ClaudeBot
+Disallow: /
+User-agent: Google-Extended
+Disallow: /
+User-agent: CCBot
+Disallow: /
+
+Content-Signal: search=yes, ai-input=yes, ai-train=no`,
+      },
+    ],
+    verificationCommand:
+      "curl -s https://yourstore.com/robots.txt | grep -iE 'oai-searchbot|chatgpt-user|perplexitybot|claude-searchbot|gptbot|content-signal'",
+  },
 ];
