@@ -107,14 +107,19 @@ const workerEntry = {
 
       const fresh: Response = await vinextHandler.fetch(request, env, ctx);
       const resCacheControl = (fresh.headers.get("cache-control") ?? "").toLowerCase();
+      const resCdnCacheControl = (fresh.headers.get("cdn-cache-control") ?? "").toLowerCase();
       const hasSetCookie = fresh.headers.has("set-cookie");
-
-      if (
+      // vinext emits Cache-Control: no-store on cold SSG misses even when middleware explicitly
+      // marks the public allowlisted route cacheable via CDN-Cache-Control: public.
+      const explicitlyPublicByMiddleware =
+        resCdnCacheControl.includes("public") && !resCdnCacheControl.includes("no-store");
+      const canEdgeCache =
         fresh.status === 200 &&
         !hasSetCookie &&
-        !resCacheControl.includes("no-store") &&
-        !resCacheControl.includes("private")
-      ) {
+        !resCacheControl.includes("private") &&
+        (!resCacheControl.includes("no-store") || explicitlyPublicByMiddleware);
+
+      if (canEdgeCache) {
         const toCacheHeaders = new Headers(fresh.headers);
         toCacheHeaders.set("Cache-Control", `public, max-age=60, s-maxage=${ttl}`);
         toCacheHeaders.delete("set-cookie");
@@ -127,6 +132,9 @@ const workerEntry = {
       }
 
       const outHeaders = new Headers(fresh.headers);
+      if (canEdgeCache && explicitlyPublicByMiddleware && resCacheControl.includes("no-store")) {
+        outHeaders.set("Cache-Control", `public, max-age=60, s-maxage=${ttl}, stale-while-revalidate=900`);
+      }
       outHeaders.set("X-Edge-Cache", "MISS");
       return new Response(method === "HEAD" ? null : fresh.body, {
         status: fresh.status,
