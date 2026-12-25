@@ -2,6 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/checkoutlint.svg?color=06B6D4)](https://www.npmjs.com/package/checkoutlint)
 [![GitHub Marketplace](https://img.shields.io/badge/Marketplace-CheckoutLint%20Readiness%20Gate-2563EB?logo=github)](https://github.com/marketplace/actions/checkoutlint-readiness-gate)
+[![TensorBlock MCP Index](https://img.shields.io/badge/MCP_Index-TensorBlock-0EA5E9)](https://tensorblock.co/mcp/servers/github-checkoutlint-checkoutlint-7fdede88)
 [![CheckoutLint CI](https://github.com/checkoutlint/checkoutlint/actions/workflows/ci.yml/badge.svg)](https://github.com/checkoutlint/checkoutlint/actions/workflows/ci.yml)
 [![Spanx Live Readiness](https://checkoutlint.dev/api/badge/spanx.com.svg)](https://checkoutlint.dev/report/spanx.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](./LICENSE)
@@ -80,6 +81,8 @@ jobs:
 Exposes structured outputs (`grade`, `combined-score`, `track-a-score`, `track-b-score`, `apple-pay-verified`, `waf-active`, `report-url`, `report-markdown`) and automatically writes a scorecard table to `$GITHUB_STEP_SUMMARY`.
 
 ### Read-Only MCP Server (Cursor / Claude Code / Gemini CLI)
+
+Listed on the [TensorBlock Awesome MCP Servers Index](https://tensorblock.co/mcp/servers/github-checkoutlint-checkoutlint-7fdede88) (tool: `check_store_readiness`, zero auth, Streamable HTTP):
 
 ```json
 {
