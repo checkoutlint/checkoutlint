@@ -61,11 +61,11 @@ const PERMISSIONS_POLICY =
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.paddle.com https://pay.google.com https://applepay.cdn-apple.com https://challenges.cloudflare.com",
+  "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.paddle.com https://pay.google.com https://applepay.cdn-apple.com https://challenges.cloudflare.com https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline' https://*.paddle.com",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data: https:",
-  "connect-src 'self' https://api.checkoutlint.dev https://*.paddle.com https://pay.google.com https://challenges.cloudflare.com",
+  "connect-src 'self' https://api.checkoutlint.dev https://*.paddle.com https://pay.google.com https://challenges.cloudflare.com https://cloudflareinsights.com",
   "frame-src 'self' https://*.paddle.com https://pay.google.com https://challenges.cloudflare.com",
   "base-uri 'self'",
   "form-action 'self' https://*.paddle.com",

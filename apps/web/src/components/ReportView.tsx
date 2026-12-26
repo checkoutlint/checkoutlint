@@ -1151,17 +1151,17 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
             className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-[#0F172A] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex flex-col justify-between gap-3 border-b border-slate-800 px-5 py-3.5 sm:flex-row sm:items-center">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-100">
+            <div className="flex flex-col justify-between gap-3 border-b border-slate-800 px-5 py-3.5 sm:flex-row sm:items-center sm:flex-nowrap">
+              <div className="min-w-0">
+                <h3 className="truncate text-sm font-semibold text-slate-100">
                   Live White-Label Client PDF Preview — {scan.hostname}
                 </h3>
                 <p className="text-[11px] text-slate-400">
                   100% unbranded executive scorecard ready for discovery calls &amp; QBRs. Type
-                  your agency name below to preview it live.
+                  your agency name to preview live.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
                 <input
                   type="text"
                   value={previewAgencyName}
