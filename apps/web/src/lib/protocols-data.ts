@@ -1027,4 +1027,114 @@ Content-Signal: search=yes, ai-input=yes, ai-train=no`,
     verificationCommand:
       "curl -s https://yourstore.com/robots.txt | grep -iE 'oai-searchbot|chatgpt-user|perplexitybot|claude-searchbot|gptbot|content-signal'",
   },
+  {
+    slug: "woocommerce-apple-pay-well-known-apache-nginx",
+    title: "Fix Apple Pay .well-known Verification on WooCommerce (Apache .htaccess & Nginx)",
+    track: "Track A",
+    pointsRecoverable: 25,
+    estimatedMinutes: 10,
+    summary:
+      "Serve the extensionless Apple Pay domain association file directly on WooCommerce storefronts by exempting /.well-known/apple-developer-merchantid-domain-association from WordPress permalink rewrites, apex-to-www redirects, and caching plugins.",
+    symptom:
+      "WordPress or WooCommerce returns an HTTP 200 HTML 404/theme page, an HTTP 301 redirect to /index.php/.well-known/..., or HTTP 403 Forbidden at /.well-known/apple-developer-merchantid-domain-association instead of the raw Stripe or WooPayments hex-JSON file.",
+    platforms: [
+      {
+        name: "Apache (.htaccess — Place ABOVE # BEGIN WordPress)",
+        code: `# Exclude /.well-known/* from WordPress front-controller & canonical redirects
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^\\.well-known/apple-developer-merchantid-domain-association$ - [L,T=text/plain]
+</IfModule>
+
+<Files "apple-developer-merchantid-domain-association">
+  ForceType text/plain
+  Require all granted
+</Files>
+
+# File location on disk (no .txt suffix):
+# /var/www/html/.well-known/apple-developer-merchantid-domain-association`,
+      },
+      {
+        name: "Nginx (Exact-Match Block Inside BOTH Apex & www Servers)",
+        code: `# Place above "location / { try_files $uri $uri/ /index.php?$args; }"
+location = /.well-known/apple-developer-merchantid-domain-association {
+    default_type text/plain;
+    add_header Cache-Control "public, max-age=3600";
+    try_files $uri =404;
+}
+
+# Do not redirect /.well-known/ to /index.php or from apex to www.`,
+      },
+      {
+        name: "WP-CLI & Firewall / Plugin Checklist",
+        code: `# 1. Exclude /.well-known/apple-developer-merchantid-domain-association in:
+#    - Wordfence / Sucuri / Cloudflare WAF Custom Skip Rules
+#    - Security plugins that restrict dotfiles ("Hide/Block Dotfiles" options)
+# 2. Verify WooCommerce Stripe / WooPayments regenerated the file at:
+ls -la public_html/.well-known/apple-developer-merchantid-domain-association`,
+      },
+    ],
+    verificationCommand:
+      "curl -sSi --max-redirs 0 https://yourstore.com/.well-known/apple-developer-merchantid-domain-association | head -n 12 && npx checkoutlint check yourstore.com --fail-on-apple-pay",
+  },
+  {
+    slug: "vercel-netlify-apple-pay-well-known-csp",
+    title: "Serve Apple Pay .well-known & Payment Headers on Vercel and Netlify (Zero Redirects)",
+    track: "Track A",
+    pointsRecoverable: 25,
+    estimatedMinutes: 8,
+    summary:
+      "Configure Vercel (vercel.json) and Netlify (_headers / _redirects) so /.well-known/apple-developer-merchantid-domain-association serves direct HTTP 200 text/plain without SPA fallback rewrites, trailing-slash redirects, or restrictive Payment headers.",
+    symptom:
+      "Headless storefronts deployed on Vercel or Netlify return HTTP 308 trailing-slash redirects, SPA index.html HTTP 200 responses, or Permissions-Policy: payment=() headers that prevent Apple Pay and Stripe Express Checkout from initializing.",
+    platforms: [
+      {
+        name: "Vercel (vercel.json + public/.well-known/...)",
+        code: `// Place extensionless file at:
+// public/.well-known/apple-developer-merchantid-domain-association
+{
+  "headers": [
+    {
+      "source": "/.well-known/apple-developer-merchantid-domain-association",
+      "headers": [
+        { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Permissions-Policy",
+          "value": "payment=(self \\"https://js.stripe.com\\" \\"https://applepay.cdn-apple.com\\" \\"https://pay.google.com\\")"
+        }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!\\.well-known/).*)",
+      "destination": "/index.html"
+    }
+  ]
+}`,
+      },
+      {
+        name: "Netlify (public/_redirects & public/_headers)",
+        code: `# public/_redirects — preserve /.well-known/* BEFORE any SPA catch-all!
+/.well-known/*  /.well-known/:splat  200
+/*              /index.html          200
+
+# public/_headers
+/.well-known/apple-developer-merchantid-domain-association
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/*
+  Permissions-Policy: payment=(self "https://js.stripe.com" "https://applepay.cdn-apple.com" "https://pay.google.com")`,
+      },
+    ],
+    verificationCommand:
+      "curl -sSi --max-redirs 0 https://yourstore.com/.well-known/apple-developer-merchantid-domain-association | head -n 12 && curl -sI https://yourstore.com/ | grep -i permissions-policy",
+  },
 ];
