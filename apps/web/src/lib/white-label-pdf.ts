@@ -28,6 +28,7 @@ function statusBadgeHtml(status: string): string {
 
 export interface WhiteLabelAuditOptions {
   whiteLabel?: boolean;
+  preview?: boolean;
 }
 
 export function buildWhiteLabelAuditHtml(
@@ -37,6 +38,7 @@ export function buildWhiteLabelAuditHtml(
 ): string {
   const preparedBy = (agencyNameRaw ?? "").trim();
   const isTrueWhiteLabel = Boolean(options.whiteLabel && preparedBy);
+  const isPreview = Boolean(options.preview);
   const brandTitle = isTrueWhiteLabel ? esc(preparedBy) : esc(BRAND.name);
   const subtitle = isTrueWhiteLabel
     ? `Web Checkout, Digital Wallet &amp; Agentic Commerce Readiness Audit · Rubric v${esc(scan.rubricVersion)}`
@@ -207,7 +209,11 @@ export function buildWhiteLabelAuditHtml(
 <body>
   <div class="toolbar">
     <span><strong>Client Executive Audit Report</strong> — ${esc(scan.hostname)} ${isTrueWhiteLabel ? `(White-Label: ${brandTitle})` : ""}</span>
-    <button type="button" onclick="window.print()">Print / Save as PDF</button>
+    ${
+      isPreview
+        ? `<span style="font-size:11px;color:#cbd5e1;">Live Preview · Agency ($99/mo) unlocks PDF export</span>`
+        : `<button type="button" onclick="window.print()">Print / Save as PDF</button>`
+    }
   </div>
 
   <div class="header">

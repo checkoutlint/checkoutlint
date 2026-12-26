@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BRAND, formatGuardrailReason, formatTrackPointsBadge, LEGAL_COPY } from "@checkoutlint/shared";
 import type { CheckResult, FixRecommendation, ScanResult } from "@checkoutlint/shared";
 import { buildAgentFixPrompt, buildSocialShareCopy } from "@/lib/prompt-generator";
+import { buildWhiteLabelAuditHtml } from "@/lib/white-label-pdf";
 import { FixDrawer } from "./FixDrawer";
 import { getGradePalette, RadialGauge } from "./RadialGauge";
 import {
@@ -18,6 +19,7 @@ import {
   Code2,
   CreditCard,
   Download,
+  FileText,
   Info,
   Loader2,
   RefreshCw,
@@ -82,21 +84,30 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
   const [showShareModal, setShowShareModal] = useState(false);
   const [ogLoaded, setOgLoaded] = useState(false);
   const [showBadgeModal, setShowBadgeModal] = useState(false);
+  const [showPdfPreviewModal, setShowPdfPreviewModal] = useState(false);
+  const [previewAgencyName, setPreviewAgencyName] = useState("Your Agency Name");
   const [badgeTrack, setBadgeTrack] = useState<"combined" | "checkout" | "agentic">("combined");
   const [badgeTheme, setBadgeTheme] = useState<"dark" | "light">("dark");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!showShareModal && !showBadgeModal) return;
+    if (typeof window !== "undefined" && window.location.hash === "#pdf-preview") {
+      setShowPdfPreviewModal(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!showShareModal && !showBadgeModal && !showPdfPreviewModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setShowShareModal(false);
         setShowBadgeModal(false);
+        setShowPdfPreviewModal(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showShareModal, showBadgeModal]);
+  }, [showShareModal, showBadgeModal, showPdfPreviewModal]);
 
   async function copyValue(id: string, text: string) {
     try {
@@ -581,6 +592,36 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
           </div>
         </div>
       )}
+
+      {/* Out-of-Band Regression Watch & White-Label Agency PDF Preview Bar */}
+      <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-slate-800 bg-[#0B1120] px-4 py-3.5 sm:flex-row sm:items-center">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-slate-100">
+            Watch <code className="font-mono text-cyan-300">{scan.hostname}</code> every 6 hours
+            for silent CDN, redirect &amp; CSP drift
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            No repo access or checkout JS needed · Free 1-domain sandbox · Pro ($29/mo) · Agency
+            unbranded PDFs ($99/mo).
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowPdfPreviewModal(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/20"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            <span>Preview White-Label PDF</span>
+          </button>
+          <Link
+            href="/login?plan=pro"
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-cyan-400"
+          >
+            <span>Watch This Domain →</span>
+          </Link>
+        </div>
+      </div>
 
       {/* Top Recoverable Improvements + 1-Click Cursor / Claude Prompt */}
       {!scan.wafActive && scan.topFixes.length > 0 && (
@@ -1092,6 +1133,72 @@ export function ReportView({ initialScan, isTier1Curated }: ReportViewProps) {
                   </>
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* White-Label Agency Client PDF Live Preview Modal */}
+      {showPdfPreviewModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-3 backdrop-blur-sm sm:p-6"
+          onClick={() => setShowPdfPreviewModal(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="White-Label Client Audit PDF Preview"
+        >
+          <div
+            className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-[#0F172A] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-col justify-between gap-3 border-b border-slate-800 px-5 py-3.5 sm:flex-row sm:items-center">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-100">
+                  Live White-Label Client PDF Preview — {scan.hostname}
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  100% unbranded executive scorecard ready for discovery calls &amp; QBRs. Type
+                  your agency name below to preview it live.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={previewAgencyName}
+                  onChange={(e) => setPreviewAgencyName(e.target.value)}
+                  maxLength={60}
+                  aria-label="Agency name for PDF preview"
+                  placeholder="Your Agency Name"
+                  className="w-44 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 outline-none focus:border-cyan-500"
+                />
+                <Link
+                  href="/login?plan=agency"
+                  className="inline-flex shrink-0 items-center whitespace-nowrap rounded-lg bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-400"
+                >
+                  Unlock Export ($99/mo) →
+                </Link>
+                <button
+                  type="button"
+                  aria-label="Close white-label PDF preview modal"
+                  onClick={() => setShowPdfPreviewModal(false)}
+                  className="rounded-lg border border-slate-800 p-1.5 text-slate-400 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 bg-slate-200 p-2 sm:p-4">
+              <iframe
+                title={`White-label PDF preview for ${scan.hostname}`}
+                sandbox=""
+                srcDoc={buildWhiteLabelAuditHtml(
+                  scan,
+                  previewAgencyName.trim() || "Your Agency Name",
+                  { whiteLabel: true, preview: true }
+                )}
+                className="h-full w-full rounded-lg border border-slate-300 bg-white shadow-inner"
+              />
             </div>
           </div>
         </div>

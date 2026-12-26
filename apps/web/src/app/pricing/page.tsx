@@ -75,12 +75,20 @@ export default function PricingPage() {
             <Building2 className="h-4 w-4 text-indigo-400" />
             <span>Built for Shopify Plus, WooCommerce &amp; Stripe Agencies ($99/mo)</span>
           </div>
-          <Link
-            href="/login?plan=agency"
-            className="inline-flex items-center rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400"
-          >
-            Start Agency Workspace →
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/report/spanx.com#pdf-preview"
+              className="inline-flex items-center rounded-lg border border-indigo-400/40 bg-indigo-500/10 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/20"
+            >
+              Preview Sample PDF →
+            </Link>
+            <Link
+              href="/login?plan=agency"
+              className="inline-flex items-center rounded-lg bg-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-400"
+            >
+              Start Agency Workspace →
+            </Link>
+          </div>
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-3 text-xs text-slate-300">
           <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-4">
